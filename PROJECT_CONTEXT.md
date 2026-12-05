@@ -1,0 +1,105 @@
+# PROJECT CONTEXT (read this first, update at the end of every phase)
+
+## What this is
+"Simmer": a recipe-sharing web app. Browse a feed, search with filters, save recipes, create/edit your own recipes, like/comment/rate, public profiles with follow, and a weekly meal planner that generates a shopping list.
+This is a university project. Do ONLY what the current phase prompt lists. Nothing extra.
+
+## Fixed decisions (do not change without asking)
+- Angular 22 with NgModules (standalone=false). Feature modules are lazy-loaded.
+- Use `ng generate` and keep the file naming the CLI produces in this project (e.g. `app-module.ts`, `core-module.ts`).
+- UI: Angular Material for components. Tailwind CSS only as a shortcut for layout/spacing/utility styling. Avoid hand-written CSS unless necessary.
+- Backend: Firebase through AngularFire (Authentication + Firestore only). NO Firebase Storage.
+- Images: Cloudinary unsigned upload from the browser (cloudName and uploadPreset live in the environment files). Never add an API key or secret to the project.
+- Dependencies: @angular/fire 22.0.0-rc.1 with firebase 13.x and TypeScript 6.0. No `--legacy-peer-deps` is needed. If `npm install` complains, report it, do not force it.
+- No extra libraries. No interceptors, loaders or custom directives unless a phase asks for them. Dialogs (Angular Material) are used only where the design shows them (see Design).
+- Typed code (no `any`), RxJS without nested subscribes, Reactive Forms for every form.
+
+## Design (from the Figma prototype)
+- Style: clean and warm. Pill-shaped buttons, large rounded cards, outlined Material form fields, Roboto font.
+- Colors (define once as CSS variables and Tailwind theme tokens; set the Material primary to the orange):
+  - Primary orange `#F4511E` (main buttons, active accents)
+  - Page background cream `#FFFBF6`
+  - Hero / profile / big card background beige `#F6E8D7`
+  - Active nav pill and soft highlight `#FFE9DD`
+  - Headings dark brown `#2B211B`, body text `#645144`
+  - Eyebrow / link text brown-red `#9C3A17`
+  - Cuisine chip background `#E5F0E1`, chip text `#2E6531`
+  - Footer background `#F4EDE3`, card border `#F0ECE6`
+- Navbar (logged in): logo icon + "simmer." | Recipes, Search, Saved, Meal Planner | "+ Add Recipe" button | avatar with dropdown (My profile, Logout).
+- Navbar (logged out): only the logo + "simmer." on the left and Login / Register on the right (text buttons; the button of the current page gets the peach pill). No main links, no "+ Add Recipe", no avatar.
+- Footer: logo on the left, "© {year} Simmer. Made for home cooks." on the right.
+- Screens in the prototype (all screens now exist): Login, Register, Recipe feed (hero + 3 cards per page with numbered pagination), Recipe details, Search (search bar + filter panel + results), Saved recipes, Add recipe, My profile, Other user's profile (Follow button), Meal planner (+ pick-a-recipe dialog), Shopping list.
+- Auth pages (Login and Register): a centered split card. Left side: a food photo with a cream caption card on it ("THE SIMMER COMMUNITY" / "Good food brings us together."). Right side: small brown eyebrow (WELCOME BACK / CREATE AN ACCOUNT), big title (Log in / Join Simmer), one-line subtitle, outlined fields, full-width orange pill button, and a link to the other page ("New to Simmer? Create an account" / "Already have an account? Log in").
+  - Login fields: Email (hint you@example.com), Password. Required fields only; do not enforce a minimum length on login.
+  - Register fields: Name, Email, Password (hint "At least 8 characters", minimum 8), Confirm password (must match). Register has NO bio field.
+  - Images: public/images/login.jpg and public/images/register.jpg. Logo icon: public/images/logo.svg (used in the navbar). These files are added by me; do not generate or download images.
+- Recipe details page (/recipes/:id): "← Back to recipes" link. Top: big photo on the left; on the right the cuisine chip, cooking time, average rating, title, description, author avatar + name + Follow button, then three actions: Like (heart with count), Save (bookmark), "+ Add to Meal Plan" (orange). Below: Ingredients card (amount + unit in green, then the name), Cooking steps card (numbered circles), Nutritional facts card (calories, protein, carbs, fat, per serving, on the light green background), Ratings & reviews card (average + count, reviews list with author, stars and text; "Rate this recipe" with 5 stars, a review text field, Post review button), Comments card (author, relative time such as "2 days ago", text; the current user's own comments show Edit and Delete; an add-comment field and a Post comment button).
+
+- Edit recipe (/recipes/manage/:id/edit): the same form as Add recipe, filled with the recipe's data, titled "Edit recipe", back link "← My profile", a "Replace photo" button, Cancel and "Save changes" buttons, and a red text button "Delete recipe" at the bottom left. Ingredient rows have a remove (x) button. Step rows have a move-up (arrow) button and a remove (x) button. There are "+ Add ingredient" and "+ Add step" buttons.
+- Own profile: each recipe card also shows Edit and Delete buttons. After saving an edit show the green message "Recipe changes saved". After a delete show the green message "<title> was deleted". When no recipes are left show an empty state: "No recipes yet" / "Add a dish to start your community cookbook." / "+ Add Recipe" link.
+- Account menu (avatar dropdown, use mat-menu): the user's name at the top, then "My Profile" and "Logout".
+- Dialogs (Angular Material dialogs; build one small reusable confirm dialog in shared):
+  - Delete recipe: "Delete recipe?" / "<title> will be removed from your profile. This can't be undone." / Cancel, Delete recipe.
+  - Delete comment: "Delete comment?" / "This comment will be removed from the discussion." / Cancel, Delete comment.
+  - Edit your comment: a text field, Cancel, Save comment.
+  - Choose a cuisine: a list of Italian, Mediterranean, Mexican, American, plus Cancel. Used by the Search filter and by the Add/Edit recipe form.
+  - Pick a recipe and Add to meal plan: see Meal planner below.
+- Green messages (Material snackbar styled green with a check mark): "Review posted", "Recipe changes saved", "<title> was deleted".
+- Meal planner details: the rows are Breakfast, Lunch, Dinner and Snacks. "Pick a recipe" dialog: title, subtitle "<Day> · <Meal>", a search field, two chips "Saved recipes" and "Recipe feed" to choose the source, and a list of recipes each with a "+ Select" button. "Add to meal plan" dialog (opened from Recipe details): title, subtitle "<week range> · Select an available slot", and a grid with one row per meal (Breakfast, Lunch, Dinner, Snacks) and 7 round day buttons (Mon to Sun); slots already taken are disabled.
+- Interactive states: Like = heart outline or filled with the count; Save toggles "Save" / "Saved" (green when saved); Follow toggles "Follow" / "Following ✓"; rating = 5 stars filled up to the chosen one; each shopping list item has a checkbox.
+
+## Routes (final)
+- /auth/login, /auth/register
+- /recipes (feed), /recipes/:id (details)
+- /recipes/manage/new, /recipes/manage/:id/edit (guarded). The `recipes/manage` lazy route must be declared BEFORE `recipes` in the main routes.
+- /search, /saved (guarded)
+- /profile/:id (guarded). "My profile" is /profile/<current uid>.
+- /meal-planner, /meal-planner/shopping-list (guarded)
+
+## Data model decisions
+- User (Firestore `users/{uid}`): uid, email, displayName, bio (optional), photoURL (optional), createdAt. Bio is not collected at registration (the Figma Register screen has no bio field); show it on a profile only if it exists. Avatar falls back to the first letter of the name. There is no edit-profile screen.
+- Recipe: title, description, cuisine, cookingTime (minutes), imageUrl (Cloudinary secure_url), ingredients[], steps[], nutrition (calories, protein, carbs, fat; optional), authorId, authorName, authorPhotoURL, likesCount, ratingAvg, ratingCount, createdAt. Author and counters are stored on the recipe document because Firestore has no joins.
+- Ingredient: name, amount (number), unit (select: g, kg, ml, l, cup, tbsp, tsp, or none for countable items like 2 avocados), category (select: Produce, Meat & seafood, Pantry, Dairy). Cuisines are exactly: Italian, Mediterranean, Mexican, American. The shopping list sums by name (lowercase) + unit; different units for the same ingredient stay as separate lines.
+- Pagination, search and filters are client-side: load recipes, then paginate (3 per page) and filter (name, cuisine, ingredients, max cooking time) in the app.
+- Meal planner: 4 meals (Breakfast, Lunch, Dinner, Snacks) x 7 days (Monday to Sunday) for the current week only. No week navigation.
+- No Cloud Functions. Counters (likes, ratings, followers) are updated from the client.
+- Recipe details decisions: do not show a "Serves ..." line (the Add Recipe form has no servings field). Show ingredient amounts as plain numbers (0.25 cup), not fractions. "+ Add to Meal Plan" opens the "Add to meal plan" dialog described in Design. One review per user per recipe (posting again updates it). Comments can be edited and deleted only by their author. Use a small pipe for relative time ("2 days ago"). The Follow button appears on the details page and on the other-user profile.
+
+## Course requirements (must all be satisfied by the end)
+1. UI prototype in Figma (done).
+2. Reactive Forms with validation.
+3. Firebase (instead of manual HTTP requests). Cloudinary upload is the only HTTP call.
+4. At least 5 pages besides auth.
+5. Well-organized, structured components.
+6. Data binding, directives and pipes.
+7. Centralized services with Dependency Injection.
+8. Running successfully on a server (Firebase Hosting) with all functionality working, so Firestore rules must be correct before deploying.
+9. Component library (Angular Material).
+
+## Structure
+src/app/core, src/app/shared, src/app/features/<feature>
+Modules: Core, Shared, Auth, RecipeDiscovery, RecipeManage, Interactions, SearchSaved, Profile, MealPlanner.
+Shared will hold: RecipeCard, StarRating, ConfirmDialog, and the pipes (time format, recipe filter, relative time).
+(The old MyRecipes screen is replaced by the Recipes tab inside Profile.)
+
+## Agent rules
+- Keep command output short. Do not print full logs.
+- Do not re-read files you already wrote in this session.
+- Do only what the current phase lists. If something seems missing, tell me instead of adding it.
+- At the end of each phase: update the "Phase status" and "Notes from finished phases" sections of this file.
+
+## Phase status
+- Phase 0 (setup): DONE
+- Phase 1 (Core + Auth + theme): DONE
+- Phase 2 (Shared): TODO
+- Phase 3 (RecipeManage): TODO
+- Phase 4 (RecipeDiscovery): TODO
+- Phase 5 (Interactions): TODO
+- Phase 6 (SearchSaved): TODO
+- Phase 7 (Profile + Follow): TODO
+- Phase 8 (MealPlanner + Shopping list): TODO
+- Phase 9 (Polish, Firestore rules, deploy to Firebase Hosting): TODO
+
+## Notes from finished phases
+- Phase 0: Angular 22.3, Material 22.3.2, Tailwind 4, AngularFire 22.0.0-rc.1, Firebase 13.4.0. Environment files contain `firebase` and `cloudinary` keys (no secrets). Cloudinary unsigned upload was tested and works. Initial bundle warning (about 777 kB) is expected and goes away with lazy loading.
+- Phase 1: Configured Material 3 orange theme (`#F4511E` primary, `#FFFBF6` surface, `#2B211B` / `#645144` text, pill buttons) in `src/material-theme.scss` and CSS variables + Tailwind `@theme inline` tokens in `src/styles.css`. Added `User` model (`src/app/core/models/user.ts`), `AuthService` (`src/app/core/services/auth.ts`), `authGuard` (`src/app/core/guards/auth-guard.ts`), `Navbar` (`src/app/core/components/navbar/`), `Footer` (`src/app/core/components/footer/`), and `CoreModule` (`src/app/core/core-module.ts`, single-import guarded and imported in `AppModule`). Added lazy-loaded `AuthModule` (`src/app/features/auth/`) with `Login` (`/auth/login`) and `Register` (`/auth/register`) split-card pages. **Temporary:** in `src/app/app-routing-module.ts`, `''` and `**` redirect to `'auth/login'` until `/recipes` is created in Phase 4. Initial bundle budget in `angular.json` was raised to `1.2MB` warning / `1.5MB` error because `CoreModule` + Firebase Auth/Firestore + Material total ~1.08 MB raw (~272 kB transfer). Templates reference `/images/logo.svg`, `/images/login.jpg`, and `/images/register.jpg` (make sure these files exist in `public/images/`).

@@ -1,0 +1,147 @@
+<div class="flex-1 flex items-center justify-center px-4 py-8 sm:py-12">
+  <section
+    class="w-full max-w-4xl bg-white rounded-3xl overflow-hidden shadow-sm border border-simmer-border grid grid-cols-1 md:grid-cols-2"
+  >
+    <div class="relative min-h-[260px] md:min-h-[580px] bg-simmer-beige">
+      <img
+        src="/register.jpg"
+        alt="Fresh ingredients and home cooking"
+        class="absolute inset-0 w-full h-full object-cover"
+      />
+      <div class="relative z-10 h-full flex items-end p-6">
+        <div
+          class="w-full rounded-2xl bg-simmer-cream/95 p-5 border border-simmer-border shadow-xs"
+        >
+          <p class="m-0 text-xs font-semibold tracking-widest uppercase text-simmer-eyebrow">
+            THE SIMMER COMMUNITY
+          </p>
+          <p class="mt-1 mb-0 text-base font-medium text-simmer-heading">
+            Good food brings us together.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="p-8 sm:p-10 flex flex-col justify-center">
+      <p class="m-0 text-xs font-semibold tracking-widest uppercase text-simmer-eyebrow">
+        CREATE AN ACCOUNT
+      </p>
+      <h1 class="mt-2 mb-1 text-3xl font-bold text-simmer-heading">Join Simmer</h1>
+      <p class="mt-0 mb-6 text-sm text-simmer-body">
+        Share your favorite recipes and build your weekly meal plan.
+      </p>
+
+      @if (errorMessage) {
+        <div
+          role="alert"
+          class="mb-4 rounded-xl bg-simmer-peach px-4 py-3 text-sm font-medium text-simmer-eyebrow border border-simmer-border"
+        >
+          {{ errorMessage }}
+        </div>
+      }
+
+      <form [formGroup]="registerForm" (ngSubmit)="onSubmit()" class="flex flex-col gap-3" novalidate>
+        <mat-form-field appearance="outline" class="w-full">
+          <mat-label>Name</mat-label>
+          <input
+            matInput
+            type="text"
+            formControlName="displayName"
+            placeholder="Your name"
+            autocomplete="name"
+          />
+          @if (registerForm.controls.displayName.hasError('required')) {
+            <mat-error>Name is required.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="w-full">
+          <mat-label>Email</mat-label>
+          <input
+            matInput
+            type="email"
+            formControlName="email"
+            placeholder="you@example.com"
+            autocomplete="email"
+          />
+          @if (registerForm.controls.email.hasError('required')) {
+            <mat-error>Email is required.</mat-error>
+          } @else if (registerForm.controls.email.hasError('email')) {
+            <mat-error>Enter a valid email address.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="w-full">
+          <mat-label>Password</mat-label>
+          <input
+            matInput
+            [type]="hidePassword ? 'password' : 'text'"
+            formControlName="password"
+            autocomplete="new-password"
+          />
+          <button
+            mat-icon-button
+            matSuffix
+            type="button"
+            (click)="hidePassword = !hidePassword"
+            [attr.aria-label]="hidePassword ? 'Show password' : 'Hide password'"
+          >
+            <mat-icon>{{ hidePassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+          </button>
+          <mat-hint>At least 8 characters</mat-hint>
+          @if (registerForm.controls.password.hasError('required')) {
+            <mat-error>Password is required.</mat-error>
+          } @else if (registerForm.controls.password.hasError('minlength')) {
+            <mat-error>Password must be at least 8 characters.</mat-error>
+          }
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" class="w-full">
+          <mat-label>Confirm password</mat-label>
+          <input
+            matInput
+            [type]="hideConfirmPassword ? 'password' : 'text'"
+            formControlName="confirmPassword"
+            [errorStateMatcher]="confirmErrorMatcher"
+            autocomplete="new-password"
+          />
+          <button
+            mat-icon-button
+            matSuffix
+            type="button"
+            (click)="hideConfirmPassword = !hideConfirmPassword"
+            [attr.aria-label]="hideConfirmPassword ? 'Show password' : 'Hide password'"
+          >
+            <mat-icon>{{ hideConfirmPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+          </button>
+          @if (registerForm.controls.confirmPassword.hasError('required')) {
+            <mat-error>Please confirm your password.</mat-error>
+          } @else if (registerForm.hasError('passwordMismatch')) {
+            <mat-error>Passwords do not match.</mat-error>
+          }
+        </mat-form-field>
+
+        <button
+          mat-flat-button
+          color="primary"
+          type="submit"
+          [disabled]="isSubmitting"
+          class="w-full !h-11 !text-base !font-medium mt-1"
+        >
+          {{ isSubmitting ? 'Creating account...' : 'Create account' }}
+        </button>
+      </form>
+
+      <p class="mt-6 mb-0 text-center text-sm text-simmer-body">
+        Already have an account?
+        <a
+          routerLink="/auth/login"
+          [queryParams]="returnUrl ? { returnUrl } : null"
+          class="font-medium text-simmer-eyebrow hover:underline no-underline"
+        >
+          Log in
+        </a>
+      </p>
+    </div>
+  </section>
+</div>

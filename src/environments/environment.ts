@@ -10,6 +10,6 @@ export const environment = {
   },
   cloudinary: {
     cloudName: 'dgnzhsnna',
-    uploadPreset: 'SImmer_Preset',
+    uploadPreset: 'Simmer_Preset',
   },
 };

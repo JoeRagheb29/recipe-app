@@ -1,3 +1,37 @@
-/* You can add global styles to this file, and also import other style files */
-
 @import 'tailwindcss';
+
+:root {
+  --simmer-primary: #f4511e;
+  --simmer-cream: #fffbf6;
+  --simmer-beige: #f6e8d7;
+  --simmer-peach: #ffe9dd;
+  --simmer-heading: #2b211b;
+  --simmer-body: #645144;
+  --simmer-eyebrow: #9c3a17;
+  --simmer-chip-bg: #e5f0e1;
+  --simmer-chip-text: #2e6531;
+  --simmer-footer: #f4ede3;
+  --simmer-border: #f0ece6;
+}
+
+@theme inline {
+  --color-simmer-primary: var(--simmer-primary);
+  --color-simmer-cream: var(--simmer-cream);
+  --color-simmer-beige: var(--simmer-beige);
+  --color-simmer-peach: var(--simmer-peach);
+  --color-simmer-heading: var(--simmer-heading);
+  --color-simmer-body: var(--simmer-body);
+  --color-simmer-eyebrow: var(--simmer-eyebrow);
+  --color-simmer-chip-bg: var(--simmer-chip-bg);
+  --color-simmer-chip-text: var(--simmer-chip-text);
+  --color-simmer-footer: var(--simmer-footer);
+  --color-simmer-border: var(--simmer-border);
+}
+
+.mdc-notched-outline__notch {
+  border-right: none;
+}
+
+.mat-mdc-button-base {
+  border-radius: 9999px !important;
+}

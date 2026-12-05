@@ -1,0 +1,87 @@
+<header class="bg-simmer-cream border-b border-simmer-border sticky top-0 z-30">
+  <nav
+    class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4"
+    aria-label="Main navigation"
+  >
+    @let user = currentUser$ | async;
+
+    <a
+      [routerLink]="user ? '/recipes' : '/auth/login'"
+      class="flex items-center gap-2 no-underline shrink-0"
+    >
+      <img src="/Brandmark.png" alt="" class="h-8 w-8" />
+      <span class="text-xl font-bold tracking-tight text-simmer-heading">simmer.</span>
+    </a>
+
+    @if (user) {
+      <div class="hidden md:flex items-center gap-1">
+        <a
+          mat-button
+          routerLink="/recipes"
+          routerLinkActive="active-nav-pill"
+          [routerLinkActiveOptions]="{ exact: true }"
+        >
+          Recipes
+        </a>
+        <a mat-button routerLink="/search" routerLinkActive="active-nav-pill">Search</a>
+        <a mat-button routerLink="/saved" routerLinkActive="active-nav-pill">Saved</a>
+        <a mat-button routerLink="/meal-planner" routerLinkActive="active-nav-pill">
+          Meal Planner
+        </a>
+      </div>
+
+      <button
+        mat-icon-button
+        type="button"
+        [matMenuTriggerFor]="mobileNavMenu"
+        aria-label="Open navigation menu"
+        class="md:hidden"
+      >
+        <mat-icon>menu</mat-icon>
+      </button>
+
+      <mat-menu #mobileNavMenu="matMenu">
+        <a mat-menu-item routerLink="/recipes" routerLinkActive="active-nav-pill">
+          Recipes
+        </a>
+        <a mat-menu-item routerLink="/search" routerLinkActive="active-nav-pill">Search</a>
+        <a mat-menu-item routerLink="/saved" routerLinkActive="active-nav-pill">Saved</a>
+        <a mat-menu-item routerLink="/meal-planner" routerLinkActive="active-nav-pill">
+          Meal Planner
+        </a>
+      </mat-menu>
+
+      <div class="flex items-center gap-3">
+        <a mat-flat-button color="primary" routerLink="/recipes/manage/new">+ Add Recipe</a>
+
+        <button
+          type="button"
+          [matMenuTriggerFor]="userMenu"
+          aria-label="Account menu"
+          class="h-10 w-10 rounded-full bg-simmer-peach text-simmer-eyebrow font-semibold text-sm flex items-center justify-center border border-simmer-border cursor-pointer hover:opacity-90 transition-opacity"
+        >
+          {{ getInitials(user.displayName || user.email) }}
+        </button>
+
+        <mat-menu #userMenu="matMenu">
+          <button mat-menu-item type="button" disabled>
+            {{ user.displayName || user.email }}
+          </button>
+          <a mat-menu-item [routerLink]="['/profile', user.uid]">
+            <mat-icon>person</mat-icon>
+            <span>My Profile</span>
+          </a>
+          <button mat-menu-item type="button" (click)="onLogout()">
+            <mat-icon>logout</mat-icon>
+            <span>Logout</span>
+          </button>
+        </mat-menu>
+      </div>
+    } @else {
+      <div class="flex items-center gap-2">
+        <a mat-button routerLink="/auth/login" routerLinkActive="active-nav-pill">Login</a>
+        <a mat-button routerLink="/auth/register" routerLinkActive="active-nav-pill">Register</a>
+      </div>
+    }
+  </nav>
+</header>
