@@ -31,12 +31,12 @@
         Sign in to browse recipes, save favorites, and plan your week.
       </p>
 
-      @if (errorMessage) {
+      @if (errorMessage()) {
         <div
           role="alert"
           class="mb-4 rounded-xl bg-simmer-peach px-4 py-3 text-sm font-medium text-simmer-eyebrow border border-simmer-border"
         >
-          {{ errorMessage }}
+          {{ errorMessage() }}
         </div>
       }
 
@@ -83,10 +83,10 @@
           mat-flat-button
           color="primary"
           type="submit"
-          [disabled]="isSubmitting"
+          [disabled]="isSubmitting()"
           class="w-full !h-11 !text-base !font-medium mt-1"
         >
-          {{ isSubmitting ? 'Logging in...' : 'Log in' }}
+          {{ isSubmitting() ? 'Logging in...' : 'Log in' }}
         </button>
       </form>
 

@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
@@ -67,10 +67,10 @@ export class Register {
     { validators: passwordsMatchValidator }
   );
 
-  isSubmitting = false;
+  readonly isSubmitting = signal(false);
   hidePassword = true;
   hideConfirmPassword = true;
-  errorMessage = '';
+  readonly errorMessage = signal('');
 
   onSubmit(): void {
     if (this.registerForm.invalid) {
@@ -78,8 +78,8 @@ export class Register {
       return;
     }
 
-    this.isSubmitting = true;
-    this.errorMessage = '';
+    this.isSubmitting.set(true);
+    this.errorMessage.set('');
 
     const { displayName, email, password } = this.registerForm.getRawValue();
 
@@ -87,7 +87,7 @@ export class Register {
       .register(email, password, displayName)
       .pipe(
         finalize(() => {
-          this.isSubmitting = false;
+          this.isSubmitting.set(false);
         }),
         takeUntilDestroyed(this.destroyRef)
       )
@@ -96,7 +96,7 @@ export class Register {
           void this.router.navigateByUrl(this.returnUrl || '/recipes');
         },
         error: (err: Error) => {
-          this.errorMessage = err.message;
+          this.errorMessage.set(err.message);
         },
       });
   }

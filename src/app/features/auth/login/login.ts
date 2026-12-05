@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -25,9 +25,9 @@ export class Login {
     password: ['', [Validators.required]],
   });
 
-  isSubmitting = false;
+  readonly isSubmitting = signal(false);
   hidePassword = true;
-  errorMessage = '';
+  readonly errorMessage = signal('');
 
   onSubmit(): void {
     if (this.loginForm.invalid) {
@@ -35,8 +35,8 @@ export class Login {
       return;
     }
 
-    this.isSubmitting = true;
-    this.errorMessage = '';
+    this.isSubmitting.set(true);
+    this.errorMessage.set('');
 
     const { email, password } = this.loginForm.getRawValue();
 
@@ -44,7 +44,7 @@ export class Login {
       .login(email, password)
       .pipe(
         finalize(() => {
-          this.isSubmitting = false;
+          this.isSubmitting.set(false);
         }),
         takeUntilDestroyed(this.destroyRef)
       )
@@ -53,7 +53,7 @@ export class Login {
           void this.router.navigateByUrl(this.returnUrl || '/recipes');
         },
         error: (err: Error) => {
-          this.errorMessage = err.message;
+          this.errorMessage.set(err.message);
         },
       });
   }
