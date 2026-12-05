@@ -1,0 +1,32 @@
+@if (reviews().length === 0) {
+  <p class="m-0 py-3 text-sm text-simmer-body">
+    No reviews yet. Be the first to rate this recipe.
+  </p>
+} @else {
+  <div class="divide-y divide-simmer-border">
+    @for (review of reviews(); track review.userId) {
+      <div class="py-4 first:pt-1 last:pb-1 flex items-start gap-3">
+        <app-user-avatar
+          [name]="review.userName"
+          [photoUrl]="review.userPhotoURL"
+          [size]="36"
+        />
+
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-sm font-semibold text-simmer-heading truncate">
+              {{ review.userName }}
+            </span>
+            <app-star-rating [value]="review.rating" [readonly]="true" size="sm" />
+          </div>
+
+          @if (review.text) {
+            <p class="mt-1.5 mb-0 text-sm text-simmer-body leading-relaxed whitespace-pre-line">
+              {{ review.text }}
+            </p>
+          }
+        </div>
+      </div>
+    }
+  </div>
+}

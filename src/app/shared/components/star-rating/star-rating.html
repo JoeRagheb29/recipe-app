@@ -1,1 +1,48 @@
-<p>star-rating works!</p>
+@if (readonly()) {
+  <div
+    class="inline-flex items-center gap-0.5"
+    role="img"
+    [attr.aria-label]="'Rated ' + value() + ' out of 5 stars'"
+  >
+    @for (star of stars; track star) {
+      <mat-icon
+        [class]="
+          iconSizeClass() +
+          (star <= displayValue() ? ' text-simmer-primary' : ' text-simmer-body/30')
+        "
+        aria-hidden="true"
+      >
+        {{ star <= displayValue() ? 'star' : 'star_border' }}
+      </mat-icon>
+    }
+  </div>
+} @else {
+  <div
+    class="inline-flex items-center gap-2"
+    role="radiogroup"
+    aria-label="Rate this recipe"
+    (mouseleave)="onMouseLeave()"
+  >
+    @for (star of stars; track star) {
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="value() === star"
+        [attr.aria-label]="star + (star === 1 ? ' star' : ' stars')"
+        (mouseenter)="onMouseEnter(star)"
+        (click)="selectStar(star)"
+        class="w-10 h-10 rounded-full bg-simmer-peach flex items-center justify-center border border-simmer-primary/20 cursor-pointer transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-simmer-primary"
+      >
+        <mat-icon
+          [class]="
+            iconSizeClass() +
+            (star <= displayValue() ? ' text-simmer-primary' : ' text-simmer-eyebrow/70')
+          "
+          aria-hidden="true"
+        >
+          {{ star <= displayValue() ? 'star' : 'star_border' }}
+        </mat-icon>
+      </button>
+    }
+  </div>
+}

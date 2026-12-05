@@ -1,0 +1,18 @@
+<button
+  mat-stroked-button
+  type="button"
+  [disabled]="isToggling()"
+  (click)="onToggleLike()"
+  [attr.aria-pressed]="isLiked()"
+  [attr.aria-label]="(isLiked() ? 'Unlike recipe, ' : 'Like recipe, ') + likesCount() + ' likes'"
+  [class]="
+    isLiked()
+      ? '!border-simmer-primary/40 !bg-simmer-peach/50 !text-simmer-heading'
+      : '!border-simmer-border !text-simmer-heading'
+  "
+>
+  <mat-icon [class]="isLiked() ? 'text-simmer-primary' : 'text-simmer-body'" aria-hidden="true">
+    {{ isLiked() ? 'favorite' : 'favorite_border' }}
+  </mat-icon>
+  <span>{{ likesCount() }}</span>
+</button>

@@ -1,0 +1,18 @@
+<section class="bg-white rounded-3xl border border-simmer-border p-6 sm:p-7 h-full">
+  <h2 class="m-0 mb-4 text-xl font-bold text-simmer-heading">Ingredients</h2>
+
+  @if (ingredients().length === 0) {
+    <p class="m-0 text-sm text-simmer-body">No ingredients listed.</p>
+  } @else {
+    <ul class="m-0 p-0 list-none divide-y divide-simmer-border">
+      @for (item of ingredients(); track $index) {
+        <li class="py-2.5 first:pt-0 last:pb-0 flex items-baseline gap-2.5 text-sm">
+          <span class="font-semibold text-simmer-chip-text shrink-0">
+            {{ item.amount }}{{ item.unit !== 'none' ? ' ' + item.unit : '' }}
+          </span>
+          <span class="text-simmer-heading">{{ item.name }}</span>
+        </li>
+      }
+    </ul>
+  }
+</section>

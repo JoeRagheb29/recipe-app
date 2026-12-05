@@ -1,0 +1,30 @@
+<h2 mat-dialog-title class="!text-xl !font-bold !text-simmer-heading">Edit your comment</h2>
+
+<mat-dialog-content class="!pt-2">
+  <mat-form-field appearance="outline" class="w-full">
+    <textarea
+      matInput
+      rows="4"
+      maxlength="500"
+      [formControl]="textControl"
+      placeholder="Update your comment..."
+    ></textarea>
+    <mat-hint align="end">{{ textControl.value.length }}/500</mat-hint>
+    @if (textControl.hasError('required') && textControl.touched) {
+      <mat-error>Comment cannot be empty.</mat-error>
+    }
+  </mat-form-field>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end" class="!px-6 !pb-5 !pt-3 gap-2">
+  <button mat-button type="button" [mat-dialog-close]="undefined">Cancel</button>
+  <button
+    mat-flat-button
+    color="primary"
+    type="button"
+    [disabled]="textControl.invalid"
+    (click)="onSave()"
+  >
+    Save comment
+  </button>
+</mat-dialog-actions>

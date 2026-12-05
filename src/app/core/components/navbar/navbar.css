@@ -1,4 +1,13 @@
+.nav-link {
+  --mat-button-text-label-text-color: #665e55;
+  --mat-menu-item-label-text-color: #665e55;
+  color: #665e55;
+}
+
+.nav-link.active-nav-pill,
 .active-nav-pill {
   background-color: var(--simmer-peach);
-  color: var(--simmer-heading);
+  --mat-button-text-label-text-color: #963412;
+  --mat-menu-item-label-text-color: #963412;
+  color: #963412;
 }

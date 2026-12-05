@@ -18,6 +18,7 @@ import { UserAvatar } from './components/user-avatar/user-avatar';
 import { TimeFormatPipe } from './pipes/time-format-pipe';
 import { StarRating } from './components/star-rating/star-rating';
 import { TimeAgoPipe } from './pipes/time-ago-pipe';
+import { EditCommentDialog } from './components/edit-comment-dialog/edit-comment-dialog';
 
 const MATERIAL_MODULES = [
   MatButtonModule,
@@ -31,10 +32,19 @@ const MATERIAL_MODULES = [
   MatTooltipModule,
 ];
 
-const SHARED_DECLARATIONS = [UserAvatar, RecipeCard, TimeFormatPipe, ConfirmDialog, CuisineDialog];
+const SHARED_DECLARATIONS = [
+  UserAvatar,
+  RecipeCard,
+  TimeFormatPipe,
+  TimeAgoPipe,
+  StarRating,
+  ConfirmDialog,
+  CuisineDialog,
+  EditCommentDialog,
+];
 
 @NgModule({
-  declarations: [...SHARED_DECLARATIONS, StarRating, TimeAgoPipe],
+  declarations: [...SHARED_DECLARATIONS],
   imports: [CommonModule, ReactiveFormsModule, RouterModule, ...MATERIAL_MODULES],
   exports: [
     CommonModule,

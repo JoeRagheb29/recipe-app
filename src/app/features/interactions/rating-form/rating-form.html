@@ -1,0 +1,46 @@
+<div>
+  <h3 class="m-0 mb-3 text-base font-bold text-simmer-heading">Rate this recipe</h3>
+
+  @if (isLoggedIn()) {
+    <form [formGroup]="reviewForm" (ngSubmit)="onSubmit()" class="space-y-4">
+      <div>
+        <app-star-rating [value]="selectedRating()" (valueChange)="onRatingChange($event)" />
+      </div>
+
+      <mat-form-field appearance="outline" class="w-full">
+        <mat-label>Write a review</mat-label>
+        <textarea
+          matInput
+          rows="3"
+          maxlength="500"
+          formControlName="text"
+          placeholder="Share what you liked or any tweaks you made (optional)"
+        ></textarea>
+        <mat-hint align="end">{{ reviewForm.controls.text.value.length }}/500</mat-hint>
+      </mat-form-field>
+
+      @if (errorMessage()) {
+        <p role="alert" class="m-0 text-sm text-red-700">{{ errorMessage() }}</p>
+      }
+
+      <div class="flex justify-end">
+        <button
+          mat-flat-button
+          color="primary"
+          type="submit"
+          [disabled]="selectedRating() < 1 || reviewForm.invalid || isSubmitting()"
+        >
+          {{ isSubmitting() ? 'Posting...' : 'Post review' }}
+        </button>
+      </div>
+    </form>
+  } @else {
+    <a
+      [routerLink]="['/auth/login']"
+      [queryParams]="{ returnUrl: currentUrl }"
+      class="inline-flex items-center text-sm font-semibold text-simmer-eyebrow hover:underline"
+    >
+      Log in to rate this recipe
+    </a>
+  }
+</div>

@@ -1,7 +1,7 @@
 import { Component, DestroyRef, inject } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
-import { Observable } from 'rxjs';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router } from '@angular/router';
+import { Observable, filter, map, startWith } from 'rxjs';
 import { User } from '../../models/user';
 import { AuthService } from '../../services/auth';
 
@@ -17,6 +17,15 @@ export class Navbar {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly currentUser$: Observable<User | null> = this.authService.currentUser$;
+
+  readonly isRecipesActive = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map((event) => this.checkRecipesRoute(event.urlAfterRedirects)),
+      startWith(this.checkRecipesRoute(this.router.url))
+    ),
+    { initialValue: this.checkRecipesRoute(this.router.url) }
+  );
 
   getInitials(displayName: string | null | undefined): string {
     const trimmed = displayName?.trim() ?? '';
@@ -41,5 +50,12 @@ export class Navbar {
           void this.router.navigate(['/auth/login']);
         },
       });
+  }
+
+  private checkRecipesRoute(url: string): boolean {
+    const path = url.split('?')[0].split('#')[0];
+    return (
+      path === '/recipes' || (path.startsWith('/recipes/') && !path.startsWith('/recipes/manage'))
+    );
   }
 }

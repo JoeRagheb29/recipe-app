@@ -35,3 +35,9 @@
 .mat-mdc-button-base {
   border-radius: 9999px !important;
 }
+
+.mat-mdc-snack-bar-container.simmer-snackbar-success {
+  --mat-snack-bar-container-color: #2e6531;
+  --mat-snack-bar-supporting-text-color: #ffffff;
+  --mat-snack-bar-container-shape: 9999px;
+}

@@ -18,35 +18,59 @@
         <a
           mat-button
           routerLink="/recipes"
-          routerLinkActive="active-nav-pill"
-          [routerLinkActiveOptions]="{ exact: true }"
+          class="nav-link"
+          [class.active-nav-pill]="isRecipesActive()"
         >
           Recipes
         </a>
-        <a mat-button routerLink="/search" routerLinkActive="active-nav-pill">Search</a>
-        <a mat-button routerLink="/saved" routerLinkActive="active-nav-pill">Saved</a>
-        <a mat-button routerLink="/meal-planner" routerLinkActive="active-nav-pill">
+        <a mat-button routerLink="/search" routerLinkActive="active-nav-pill" class="nav-link">
+          Search
+        </a>
+        <a mat-button routerLink="/saved" routerLinkActive="active-nav-pill" class="nav-link">
+          Saved
+        </a>
+        <a
+          mat-button
+          routerLink="/meal-planner"
+          routerLinkActive="active-nav-pill"
+          class="nav-link"
+        >
           Meal Planner
         </a>
       </div>
 
-      <button
-        mat-icon-button
-        type="button"
-        [matMenuTriggerFor]="mobileNavMenu"
-        aria-label="Open navigation menu"
-        class="md:hidden"
-      >
-        <mat-icon>menu</mat-icon>
-      </button>
+      <div class="md:hidden">
+        <button
+          mat-icon-button
+          type="button"
+          [matMenuTriggerFor]="mobileNavMenu"
+          aria-label="Open navigation menu"
+        >
+          <mat-icon>menu</mat-icon>
+        </button>
+      </div>
 
       <mat-menu #mobileNavMenu="matMenu">
-        <a mat-menu-item routerLink="/recipes" routerLinkActive="active-nav-pill">
+        <a
+          mat-menu-item
+          routerLink="/recipes"
+          class="nav-link"
+          [class.active-nav-pill]="isRecipesActive()"
+        >
           Recipes
         </a>
-        <a mat-menu-item routerLink="/search" routerLinkActive="active-nav-pill">Search</a>
-        <a mat-menu-item routerLink="/saved" routerLinkActive="active-nav-pill">Saved</a>
-        <a mat-menu-item routerLink="/meal-planner" routerLinkActive="active-nav-pill">
+        <a mat-menu-item routerLink="/search" routerLinkActive="active-nav-pill" class="nav-link">
+          Search
+        </a>
+        <a mat-menu-item routerLink="/saved" routerLinkActive="active-nav-pill" class="nav-link">
+          Saved
+        </a>
+        <a
+          mat-menu-item
+          routerLink="/meal-planner"
+          routerLinkActive="active-nav-pill"
+          class="nav-link"
+        >
           Meal Planner
         </a>
       </mat-menu>
@@ -79,8 +103,17 @@
       </div>
     } @else {
       <div class="flex items-center gap-2">
-        <a mat-button routerLink="/auth/login" routerLinkActive="active-nav-pill">Login</a>
-        <a mat-button routerLink="/auth/register" routerLinkActive="active-nav-pill">Register</a>
+        <a mat-button routerLink="/auth/login" routerLinkActive="active-nav-pill" class="nav-link">
+          Login
+        </a>
+        <a
+          mat-button
+          routerLink="/auth/register"
+          routerLinkActive="active-nav-pill"
+          class="nav-link"
+        >
+          Register
+        </a>
       </div>
     }
   </nav>

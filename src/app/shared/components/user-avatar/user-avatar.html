@@ -1,0 +1,19 @@
+@if (photoUrl) {
+  <img
+    [src]="photoUrl"
+    [alt]="name || 'User avatar'"
+    [style.width.px]="size"
+    [style.height.px]="size"
+    class="rounded-full object-cover border border-simmer-border shrink-0 block"
+  />
+} @else {
+  <span
+    [style.width.px]="size"
+    [style.height.px]="size"
+    [style.fontSize.px]="fontSizePx"
+    class="rounded-full bg-simmer-peach text-simmer-eyebrow font-semibold inline-flex items-center justify-center border border-simmer-border shrink-0 select-none"
+    aria-hidden="true"
+  >
+    {{ initial }}
+  </span>
+}

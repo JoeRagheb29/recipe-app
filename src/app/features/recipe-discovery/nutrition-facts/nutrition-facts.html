@@ -1,0 +1,20 @@
+@if (tiles().length > 0) {
+  <section class="bg-simmer-chip-bg rounded-3xl border border-simmer-border p-6 sm:p-7">
+    <div class="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+      <h2 class="m-0 text-xl font-bold text-simmer-heading">Nutritional facts</h2>
+      <span class="text-xs font-medium text-simmer-chip-text">Per serving</span>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      @for (tile of tiles(); track tile.label) {
+        <div class="bg-white/85 rounded-2xl px-4 py-3 border border-simmer-chip-text/10">
+          <p class="m-0 text-xs font-medium text-simmer-chip-text">{{ tile.label }}</p>
+          <p class="mt-1 mb-0 text-lg font-bold text-simmer-heading">
+            {{ tile.value }}
+            <span class="text-xs font-normal text-simmer-body">{{ tile.unit }}</span>
+          </p>
+        </div>
+      }
+    </div>
+  </section>
+}
