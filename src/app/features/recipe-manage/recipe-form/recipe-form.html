@@ -1,0 +1,418 @@
+<div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+  <a
+    routerLink="/recipes"
+    class="inline-flex items-center gap-1.5 text-sm font-medium text-simmer-eyebrow hover:underline no-underline"
+  >
+    ← Recipes
+  </a>
+
+  <header class="mt-4 mb-8">
+    <p class="m-0 text-xs font-semibold tracking-widest uppercase text-simmer-eyebrow">
+      RECIPE STUDIO
+    </p>
+    <h1 class="mt-1.5 mb-1 text-3xl sm:text-4xl font-bold text-simmer-heading">
+      {{ isEditMode ? 'Edit recipe' : 'Add a recipe' }}
+    </h1>
+    <p class="m-0 text-sm text-simmer-body">
+      Share a dish with the community. Fields marked * are required.
+    </p>
+  </header>
+
+  @if (isLoading()) {
+    <div class="flex flex-col items-center justify-center py-20 gap-3">
+      <mat-spinner diameter="40" />
+      <p class="m-0 text-sm text-simmer-body">Loading recipe...</p>
+    </div>
+  } @else {
+    @if (errorMessage()) {
+      <div
+        role="alert"
+        class="mb-6 rounded-2xl bg-simmer-peach px-4 py-3 text-sm font-medium text-simmer-eyebrow border border-simmer-border"
+      >
+        {{ errorMessage() }}
+      </div>
+    }
+
+    <form [formGroup]="recipeForm" (ngSubmit)="onSubmit()" novalidate>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="lg:col-span-8 flex flex-col gap-6">
+          <section class="bg-white rounded-3xl border border-simmer-border p-6">
+            <h2 class="m-0 mb-4 text-lg font-bold text-simmer-heading">Recipe basics</h2>
+
+            <div class="flex flex-col gap-3">
+              <mat-form-field appearance="outline" class="w-full">
+                <mat-label>Recipe title *</mat-label>
+                <input
+                  matInput
+                  type="text"
+                  formControlName="title"
+                  placeholder="e.g. Creamy Tuscan Gnocchi"
+                />
+                @if (recipeForm.controls.title.hasError('required')) {
+                  <mat-error>Recipe title is required.</mat-error>
+                }
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="w-full">
+                <mat-label>Description</mat-label>
+                <textarea
+                  matInput
+                  rows="3"
+                  formControlName="description"
+                  placeholder="Tell home cooks what makes this dish special."
+                ></textarea>
+              </mat-form-field>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <mat-form-field appearance="outline" class="w-full">
+                  <mat-label>Cuisine *</mat-label>
+                  <input
+                    matInput
+                    readonly
+                    formControlName="cuisine"
+                    [value]="selectedCuisine()"
+                    placeholder="Select a cuisine"
+                    (click)="openCuisineDialog()"
+                    class="cursor-pointer"
+                  />
+                  <button
+                    mat-icon-button
+                    matSuffix
+                    type="button"
+                    (click)="openCuisineDialog()"
+                    aria-label="Choose a cuisine"
+                  >
+                    <mat-icon>expand_more</mat-icon>
+                  </button>
+                  @if (recipeForm.controls.cuisine.hasError('required')) {
+                    <mat-error>Please choose a cuisine.</mat-error>
+                  }
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" class="w-full">
+                  <mat-label>Cooking time (minutes) *</mat-label>
+                  <input
+                    matInput
+                    type="number"
+                    min="1"
+                    step="1"
+                    formControlName="cookingTime"
+                    placeholder="e.g. 30"
+                  />
+                  @if (recipeForm.controls.cookingTime.hasError('required')) {
+                    <mat-error>Cooking time is required.</mat-error>
+                  } @else if (recipeForm.controls.cookingTime.hasError('min')) {
+                    <mat-error>Cooking time must be at least 1 minute.</mat-error>
+                  } @else if (recipeForm.controls.cookingTime.hasError('integer')) {
+                    <mat-error>Enter a whole number of minutes.</mat-error>
+                  }
+                </mat-form-field>
+              </div>
+            </div>
+          </section>
+
+          <section class="bg-white rounded-3xl border border-simmer-border p-6">
+            <div class="mb-4">
+              <h2 class="m-0 text-lg font-bold text-simmer-heading">Ingredients</h2>
+              <p class="mt-1 mb-0 text-xs text-simmer-body">
+                List ingredients in the order you use them.
+              </p>
+            </div>
+
+            <div formArrayName="ingredients" class="flex flex-col gap-3">
+              @for (group of ingredients.controls; track group; let i = $index) {
+                <div
+                  [formGroupName]="i"
+                  class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-start"
+                >
+                  <mat-form-field appearance="outline" class="sm:col-span-4 w-full">
+                    <mat-label>Ingredient *</mat-label>
+                    <input
+                      matInput
+                      type="text"
+                      formControlName="name"
+                      placeholder="e.g. Olive oil"
+                    />
+                    @if (group.controls.name.hasError('required')) {
+                      <mat-error>Name is required.</mat-error>
+                    }
+                  </mat-form-field>
+
+                  <mat-form-field appearance="outline" class="sm:col-span-2 w-full">
+                    <mat-label>Amount *</mat-label>
+                    <input
+                      matInput
+                      type="number"
+                      min="0"
+                      step="any"
+                      formControlName="amount"
+                      placeholder="1.5"
+                    />
+                    @if (group.controls.amount.hasError('required')) {
+                      <mat-error>Required.</mat-error>
+                    } @else if (group.controls.amount.hasError('positive')) {
+                      <mat-error>&gt; 0.</mat-error>
+                    }
+                  </mat-form-field>
+
+                  <mat-form-field appearance="outline" class="sm:col-span-2 w-full">
+                    <mat-label>Unit</mat-label>
+                    <mat-select formControlName="unit">
+                      @for (unit of units; track unit) {
+                        <mat-option [value]="unit">
+                          {{ unit === 'none' ? 'no unit' : unit }}
+                        </mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+
+                  <mat-form-field appearance="outline" class="sm:col-span-3 w-full">
+                    <mat-label>Category</mat-label>
+                    <mat-select formControlName="category">
+                      <mat-option [value]="null">Optional</mat-option>
+                      @for (category of categories; track category) {
+                        <mat-option [value]="category">{{ category }}</mat-option>
+                      }
+                    </mat-select>
+                  </mat-form-field>
+
+                  <div class="sm:col-span-1 flex items-center justify-end sm:pt-2">
+                    <button
+                      mat-icon-button
+                      type="button"
+                      (click)="removeIngredient(i)"
+                      [disabled]="ingredients.length <= 1"
+                      aria-label="Remove ingredient"
+                    >
+                      <mat-icon>close</mat-icon>
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <button
+              mat-stroked-button
+              type="button"
+              (click)="addIngredient()"
+              class="mt-2 !border-simmer-border !text-simmer-heading"
+            >
+              + Add ingredient
+            </button>
+          </section>
+
+          <section class="bg-white rounded-3xl border border-simmer-border p-6">
+            <h2 class="m-0 mb-4 text-lg font-bold text-simmer-heading">Cooking steps</h2>
+
+            <div formArrayName="steps" class="flex flex-col gap-3">
+              @for (stepCtrl of steps.controls; track stepCtrl; let i = $index) {
+                <div class="flex items-start gap-2">
+                  <mat-form-field appearance="outline" class="flex-1 w-full">
+                    <mat-label>Step {{ i + 1 }} *</mat-label>
+                    <textarea
+                      matInput
+                      rows="2"
+                      [formControlName]="i"
+                      placeholder="Describe this step clearly..."
+                    ></textarea>
+                    @if (stepCtrl.hasError('required')) {
+                      <mat-error>Step {{ i + 1 }} cannot be empty.</mat-error>
+                    }
+                  </mat-form-field>
+
+                  <div class="flex items-center gap-0.5 pt-2 shrink-0">
+                    <button
+                      mat-icon-button
+                      type="button"
+                      (click)="moveStepUp(i)"
+                      [disabled]="i === 0"
+                      [attr.aria-label]="'Move step ' + (i + 1) + ' up'"
+                    >
+                      <mat-icon>arrow_upward</mat-icon>
+                    </button>
+                    <button
+                      mat-icon-button
+                      type="button"
+                      (click)="removeStep(i)"
+                      [disabled]="steps.length <= 1"
+                      [attr.aria-label]="'Remove step ' + (i + 1)"
+                    >
+                      <mat-icon>close</mat-icon>
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <button
+              mat-stroked-button
+              type="button"
+              (click)="addStep()"
+              class="mt-2 !border-simmer-border !text-simmer-heading"
+            >
+              + Add step
+            </button>
+          </section>
+        </div>
+
+        <div class="lg:col-span-4 flex flex-col gap-6">
+          <section class="bg-white rounded-3xl border border-simmer-border p-6">
+            <h2 class="m-0 mb-4 text-lg font-bold text-simmer-heading">Recipe photo</h2>
+
+            <input
+              #fileInput
+              type="file"
+              accept="image/jpeg,image/png,.jpg,.jpeg,.png"
+              class="hidden"
+              (change)="onFileSelected($event)"
+            />
+
+            @if (photoPreviewUrl()) {
+              <div class="flex flex-col gap-3">
+                <img
+                  [src]="photoPreviewUrl()"
+                  alt="Recipe photo preview"
+                  class="w-full h-56 object-cover rounded-2xl border border-simmer-border"
+                />
+                <button
+                  mat-stroked-button
+                  type="button"
+                  (click)="fileInput.click()"
+                  class="w-full !border-simmer-border !text-simmer-heading"
+                >
+                  Replace photo
+                </button>
+              </div>
+            } @else {
+              <div
+                class="border-2 border-dashed border-simmer-border rounded-2xl bg-simmer-cream px-4 py-8 text-center flex flex-col items-center gap-2"
+              >
+                <div
+                  class="w-11 h-11 rounded-full bg-simmer-peach text-simmer-eyebrow flex items-center justify-center mb-1"
+                >
+                  <mat-icon aria-hidden="true">add_photo_alternate</mat-icon>
+                </div>
+                <p class="m-0 text-sm font-semibold text-simmer-heading">Upload an image</p>
+                <p class="m-0 text-xs text-simmer-body">JPG or PNG, up to 5 MB</p>
+                <button
+                  mat-stroked-button
+                  type="button"
+                  (click)="fileInput.click()"
+                  class="mt-2 !border-simmer-border !text-simmer-heading"
+                >
+                  Choose image
+                </button>
+              </div>
+            }
+
+            @if (photoError()) {
+              <p role="alert" class="mt-2 mb-0 text-xs font-medium text-red-600">
+                {{ photoError() }}
+              </p>
+            }
+          </section>
+
+          <section
+            formGroupName="nutrition"
+            class="bg-white rounded-3xl border border-simmer-border p-6"
+          >
+            <h2 class="m-0 text-lg font-bold text-simmer-heading">Nutritional facts</h2>
+            <p class="mt-1 mb-4 text-xs text-simmer-body">Per serving · optional</p>
+
+            <div class="grid grid-cols-2 gap-3">
+              <mat-form-field appearance="outline" class="w-full">
+                <mat-label>Calories</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  min="0"
+                  formControlName="calories"
+                  placeholder="kcal"
+                />
+                @if (recipeForm.controls.nutrition.controls.calories.hasError('min')) {
+                  <mat-error>Must be 0 or more.</mat-error>
+                }
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="w-full">
+                <mat-label>Protein (g)</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  min="0"
+                  formControlName="protein"
+                  placeholder="g"
+                />
+                @if (recipeForm.controls.nutrition.controls.protein.hasError('min')) {
+                  <mat-error>Must be 0 or more.</mat-error>
+                }
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="w-full">
+                <mat-label>Carbs (g)</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  min="0"
+                  formControlName="carbs"
+                  placeholder="g"
+                />
+                @if (recipeForm.controls.nutrition.controls.carbs.hasError('min')) {
+                  <mat-error>Must be 0 or more.</mat-error>
+                }
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="w-full">
+                <mat-label>Fat (g)</mat-label>
+                <input
+                  matInput
+                  type="number"
+                  min="0"
+                  formControlName="fat"
+                  placeholder="g"
+                />
+                @if (recipeForm.controls.nutrition.controls.fat.hasError('min')) {
+                  <mat-error>Must be 0 or more.</mat-error>
+                }
+              </mat-form-field>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <div class="mt-8 pt-6 border-t border-simmer-border flex flex-wrap items-center justify-between gap-4">
+        <div>
+          @if (isEditMode) {
+            <button
+              mat-button
+              type="button"
+              (click)="onDelete()"
+              [disabled]="isSaving() || isDeleting()"
+              class="!text-red-600"
+            >
+              {{ isDeleting() ? 'Deleting...' : 'Delete recipe' }}
+            </button>
+          }
+        </div>
+
+        <div class="flex items-center gap-3 ml-auto">
+          <a mat-stroked-button routerLink="/recipes" class="!border-simmer-border !text-simmer-heading">
+            Cancel
+          </a>
+          <button
+            mat-flat-button
+            color="primary"
+            type="submit"
+            [disabled]="isSaving() || isDeleting()"
+          >
+            @if (isSaving()) {
+              {{ isEditMode ? 'Saving changes...' : 'Saving recipe...' }}
+            } @else {
+              {{ isEditMode ? 'Save changes' : 'Save recipe' }}
+            }
+          </button>
+        </div>
+      </div>
+    </form>
+  }
+</div>

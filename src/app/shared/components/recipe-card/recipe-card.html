@@ -1,0 +1,75 @@
+<a
+  [routerLink]="['/recipes', recipe.id]"
+  class="group flex flex-col bg-white rounded-3xl border border-simmer-border overflow-hidden no-underline transition-shadow hover:shadow-md h-full"
+>
+  <div class="relative h-52 bg-simmer-beige overflow-hidden shrink-0">
+    @if (recipe.imageUrl) {
+      <img
+        [src]="recipe.imageUrl"
+        [alt]="recipe.title"
+        class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+      />
+    } @else {
+      <div class="w-full h-full flex items-center justify-center text-simmer-eyebrow/45">
+        <mat-icon class="!text-5xl !w-12 !h-12" aria-hidden="true">restaurant</mat-icon>
+      </div>
+    }
+  </div>
+
+  <div class="p-5 flex flex-col flex-1">
+    <div class="flex items-center justify-between gap-2 mb-2.5">
+      <span
+        class="inline-flex items-center px-3 py-1 rounded-full bg-simmer-chip-bg text-simmer-chip-text text-xs font-semibold"
+      >
+        {{ recipe.cuisine }}
+      </span>
+      <span class="inline-flex items-center gap-1 text-xs text-simmer-body shrink-0">
+        <mat-icon class="!text-base !w-4 !h-4" aria-hidden="true">schedule</mat-icon>
+        <span>{{ recipe.cookingTime | timeFormat }}</span>
+      </span>
+    </div>
+
+    <h3 class="m-0 mb-3 text-lg font-bold text-simmer-heading leading-snug line-clamp-2">
+      {{ recipe.title }}
+    </h3>
+
+    <div class="mt-auto flex items-center justify-between gap-2 pt-1">
+      <div class="flex items-center gap-2 min-w-0">
+        <app-user-avatar
+          [name]="recipe.authorName"
+          [photoUrl]="recipe.authorPhotoURL"
+          [size]="28"
+        />
+        <span class="text-sm text-simmer-body truncate">{{ recipe.authorName }}</span>
+      </div>
+
+      <div class="flex items-center gap-1 text-sm font-medium text-simmer-heading shrink-0">
+        <mat-icon
+          class="!text-[18px] !w-[18px] !h-[18px] text-amber-500"
+          aria-hidden="true"
+        >
+          star
+        </mat-icon>
+        @if (recipe.ratingCount > 0) {
+          <span>{{ recipe.ratingAvg | number: '1.1-1' }}</span>
+        } @else {
+          <span class="text-simmer-body font-normal">New</span>
+        }
+      </div>
+    </div>
+
+    <div class="border-t border-simmer-border my-3.5"></div>
+
+    <div class="flex items-center justify-between text-simmer-body">
+      <span class="inline-flex items-center gap-1.5 text-sm">
+        <mat-icon class="!text-[18px] !w-[18px] !h-[18px]" aria-hidden="true">
+          favorite_border
+        </mat-icon>
+        <span>{{ recipe.likesCount }}</span>
+      </span>
+      <span class="inline-flex items-center" aria-hidden="true">
+        <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">bookmark_border</mat-icon>
+      </span>
+    </div>
+  </div>
+</a>

@@ -1,0 +1,20 @@
+<h2 mat-dialog-title class="!text-xl !font-bold !text-simmer-heading">
+  {{ data.title }}
+</h2>
+
+<mat-dialog-content class="!text-sm !text-simmer-body !pt-1">
+  <p class="m-0 leading-relaxed">{{ data.message }}</p>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end" class="!px-6 !pb-5 !pt-4 gap-2">
+  <button mat-button type="button" [mat-dialog-close]="false">Cancel</button>
+  <button
+    mat-flat-button
+    type="button"
+    [color]="data.isDestructive ? 'warn' : 'primary'"
+    [class]="data.isDestructive ? '!bg-red-600 !text-white' : ''"
+    [mat-dialog-close]="true"
+  >
+    {{ data.confirmLabel }}
+  </button>
+</mat-dialog-actions>

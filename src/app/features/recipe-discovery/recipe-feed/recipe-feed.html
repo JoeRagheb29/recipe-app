@@ -1,0 +1,136 @@
+<div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+  <section
+    class="bg-simmer-beige rounded-3xl overflow-hidden border border-simmer-border grid grid-cols-1 lg:grid-cols-2"
+  >
+    <div class="p-8 sm:p-10 lg:p-12 flex flex-col justify-center items-start">
+      <span
+        class="inline-flex items-center px-3.5 py-1.5 rounded-full bg-white text-simmer-eyebrow text-xs font-semibold tracking-wider uppercase shadow-2xs"
+      >
+        ✦ THE COMMUNITY COOKBOOK
+      </span>
+
+      <h1
+        class="mt-5 mb-3 text-4xl sm:text-5xl font-bold text-simmer-heading leading-tight tracking-tight"
+      >
+        Good food.<br />Better together.
+      </h1>
+
+      <p class="mt-0 mb-7 text-base text-simmer-body leading-relaxed max-w-lg">
+        Discover recipes from real home cooks, save the dishes you love, and make a plan for the
+        week.
+      </p>
+
+      <div class="flex flex-wrap items-center gap-3">
+        <a mat-flat-button color="primary" routerLink="/search">Find a recipe</a>
+        <a
+          mat-stroked-button
+          routerLink="/meal-planner"
+          class="!border-simmer-heading/25 !text-simmer-heading !bg-white/60"
+        >
+          Plan my week
+        </a>
+      </div>
+    </div>
+
+    <div class="relative min-h-[260px] lg:min-h-[420px] bg-simmer-beige">
+      <img
+        src="/login.jpg"
+        alt="Home-cooked meal shared at a warm table"
+        class="w-full h-full object-cover block lg:absolute lg:inset-0"
+      />
+    </div>
+  </section>
+
+  <section class="mt-12">
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="m-0 text-xs font-semibold tracking-widest uppercase text-simmer-eyebrow">
+          FROM THE COMMUNITY
+        </p>
+        <h2 class="mt-1 mb-1 text-2xl sm:text-3xl font-bold text-simmer-heading">Recipe feed</h2>
+        <p class="m-0 text-sm text-simmer-body">Fresh ideas from kitchens like yours.</p>
+      </div>
+
+      <a
+        mat-stroked-button
+        routerLink="/search"
+        class="!border-simmer-border !text-simmer-heading"
+      >
+        <mat-icon aria-hidden="true">search</mat-icon>
+        Search recipes
+      </a>
+    </div>
+
+    @if (isLoading()) {
+      <div class="flex flex-col items-center justify-center py-16 gap-3">
+        <mat-spinner diameter="40" />
+        <p class="m-0 text-sm text-simmer-body">Loading recipes...</p>
+      </div>
+    } @else if (loadError()) {
+      <div
+        role="alert"
+        class="rounded-3xl bg-simmer-peach px-6 py-5 text-sm font-medium text-simmer-eyebrow border border-simmer-border"
+      >
+        {{ loadError() }}
+      </div>
+    } @else if (recipes().length === 0) {
+      <div class="bg-white rounded-3xl border border-simmer-border px-6 py-14 text-center">
+        <h3 class="m-0 text-xl font-bold text-simmer-heading">No recipes yet</h3>
+        <p class="mt-2 mb-6 text-sm text-simmer-body">
+          Add a dish to start your community cookbook.
+        </p>
+        @if (isLoggedIn()) {
+          <a mat-flat-button color="primary" routerLink="/recipes/manage/new">+ Add Recipe</a>
+        }
+      </div>
+    } @else {
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        @for (recipe of pagedRecipes(); track recipe.id ?? recipe.title) {
+          <app-recipe-card [recipe]="recipe" />
+        }
+      </div>
+
+      @if (totalPages() > 1) {
+        <nav
+          aria-label="Recipe feed pagination"
+          class="mt-8 flex flex-wrap items-center justify-center gap-2"
+        >
+          @for (page of pageNumbers(); track page) {
+            <button
+              type="button"
+              (click)="goToPage(page)"
+              [attr.aria-current]="page === activePage() ? 'page' : null"
+              [class]="
+                page === activePage()
+                  ? 'w-9 h-9 rounded-full text-sm font-semibold bg-simmer-peach text-simmer-eyebrow border border-simmer-primary/30 cursor-pointer'
+                  : 'w-9 h-9 rounded-full text-sm font-medium bg-white text-simmer-body border border-simmer-border hover:bg-simmer-cream cursor-pointer'
+              "
+            >
+              {{ page }}
+            </button>
+          }
+
+          @if (activePage() < totalPages()) {
+            <button
+              mat-stroked-button
+              type="button"
+              (click)="goToPage(activePage() + 1)"
+              class="ml-1 !border-simmer-border !text-simmer-heading"
+            >
+              Next page →
+            </button>
+          } @else {
+            <button
+              mat-stroked-button
+              type="button"
+              (click)="goToPage(activePage() - 1)"
+              class="ml-1 !border-simmer-border !text-simmer-heading"
+            >
+              ← Previous page
+            </button>
+          }
+        </nav>
+      }
+    }
+  </section>
+</div>
