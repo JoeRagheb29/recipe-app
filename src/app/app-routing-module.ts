@@ -1,6 +1,13 @@
 import { NgModule } from '@angular/core';
-import { RouterModule, Routes } from '@angular/router';
+import { RouterModule, Routes, UrlMatchResult, UrlSegment } from '@angular/router';
 import { authGuard } from './core/guards/auth-guard';
+
+function searchSavedMatcher(url: UrlSegment[]): UrlMatchResult | null {
+  if (url.length === 1 && (url[0].path === 'search' || url[0].path === 'saved')) {
+    return { consumed: [] };
+  }
+  return null;
+}
 
 const routes: Routes = [
   { path: '', redirectTo: 'recipes', pathMatch: 'full' },
@@ -20,6 +27,12 @@ const routes: Routes = [
       import('./features/recipe-discovery/recipe-discovery-module').then(
         (m) => m.RecipeDiscoveryModule
       ),
+  },
+  {
+    matcher: searchSavedMatcher,
+    canActivate: [authGuard],
+    loadChildren: () =>
+      import('./features/search-saved/search-saved-module').then((m) => m.SearchSavedModule),
   },
   { path: '**', redirectTo: 'recipes' },
 ];

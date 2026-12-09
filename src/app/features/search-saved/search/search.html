@@ -1,0 +1,175 @@
+<div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
+  <header>
+    <p class="m-0 text-xs font-semibold tracking-widest uppercase text-simmer-eyebrow">
+      FIND A RECIPE
+    </p>
+    <h1 class="mt-1 mb-1 text-3xl sm:text-4xl font-bold text-simmer-heading">Search recipes</h1>
+    <p class="m-0 text-sm sm:text-base text-simmer-body">
+      Filter by dish name, cuisine, ingredients, or cooking time.
+    </p>
+  </header>
+
+  <form
+    [formGroup]="filterForm"
+    class="bg-white rounded-3xl border border-simmer-border p-5 sm:p-6 space-y-5"
+  >
+    <mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
+      <mat-icon matPrefix class="text-simmer-body mr-1" aria-hidden="true">search</mat-icon>
+      <mat-label>Search by recipe name</mat-label>
+      <input
+        matInput
+        type="text"
+        formControlName="name"
+        placeholder="e.g. Pasta, tacos, grilled salmon..."
+      />
+      @if (filters().name) {
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          aria-label="Clear search name"
+          (click)="filterForm.controls.name.setValue('')"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      }
+    </mat-form-field>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+      <div class="flex items-center gap-2">
+        <button
+          mat-stroked-button
+          type="button"
+          (click)="openCuisineDialog()"
+          class="flex-1 !h-14 !justify-between !px-4 !rounded-xl"
+          [class]="
+            filters().cuisine
+              ? '!border-simmer-chip-text/40 !bg-simmer-chip-bg/60 !text-simmer-chip-text !font-semibold'
+              : '!border-simmer-border !text-simmer-heading'
+          "
+        >
+          <span class="inline-flex items-center gap-2">
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px]" aria-hidden="true">
+              restaurant_menu
+            </mat-icon>
+            <span>{{ filters().cuisine ? filters().cuisine : 'Any cuisine' }}</span>
+          </span>
+          <mat-icon class="!text-[18px] !w-[18px] !h-[18px]" aria-hidden="true">
+            expand_more
+          </mat-icon>
+        </button>
+
+        @if (filters().cuisine) {
+          <button
+            mat-icon-button
+            type="button"
+            (click)="clearCuisine()"
+            aria-label="Clear cuisine filter"
+            matTooltip="Clear cuisine"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        }
+      </div>
+
+      <mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
+        <mat-label>Ingredients</mat-label>
+        <input
+          matInput
+          type="text"
+          formControlName="ingredient"
+          placeholder="e.g. garlic, tomato"
+        />
+        @if (filters().ingredient) {
+          <button
+            mat-icon-button
+            matSuffix
+            type="button"
+            aria-label="Clear ingredients filter"
+            (click)="filterForm.controls.ingredient.setValue('')"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
+        <mat-label>Max cooking time (min)</mat-label>
+        <input
+          matInput
+          type="number"
+          min="1"
+          formControlName="maxCookingTime"
+          placeholder="e.g. 30"
+        />
+        @if (filters().maxCookingTime) {
+          <button
+            mat-icon-button
+            matSuffix
+            type="button"
+            aria-label="Clear max cooking time"
+            (click)="filterForm.controls.maxCookingTime.setValue(null)"
+          >
+            <mat-icon>close</mat-icon>
+          </button>
+        }
+      </mat-form-field>
+    </div>
+
+    @if (hasActiveFilters()) {
+      <div class="flex justify-end pt-1">
+        <button mat-button type="button" (click)="clearFilters()" class="!text-simmer-eyebrow">
+          Clear all filters
+        </button>
+      </div>
+    }
+  </form>
+
+  @if (isLoading()) {
+    <div class="flex flex-col items-center justify-center py-16 gap-3">
+      <mat-spinner diameter="40" />
+      <p class="m-0 text-sm text-simmer-body">Loading recipes...</p>
+    </div>
+  } @else if (loadError()) {
+    <div
+      role="alert"
+      class="rounded-3xl bg-simmer-peach px-6 py-5 text-sm font-medium text-simmer-eyebrow border border-simmer-border"
+    >
+      {{ loadError() }}
+    </div>
+  } @else {
+    @let filteredRecipes =
+      recipes()
+        | recipeFilter
+          : filters().name
+          : filters().cuisine
+          : filters().ingredient
+          : filters().maxCookingTime;
+
+    <div class="flex items-center justify-between gap-3">
+      <p class="m-0 text-sm font-medium text-simmer-body">
+        {{ filteredRecipes.length }} {{ filteredRecipes.length === 1 ? 'recipe' : 'recipes' }} found
+      </p>
+    </div>
+
+    @if (filteredRecipes.length === 0) {
+      <div class="bg-white rounded-3xl border border-simmer-border px-6 py-14 text-center">
+        <h2 class="m-0 text-xl font-bold text-simmer-heading">No recipes match</h2>
+        <p class="mt-2 mb-6 text-sm text-simmer-body">
+          No recipes match your current search or filter settings.
+        </p>
+        @if (hasActiveFilters()) {
+          <button mat-flat-button color="primary" type="button" (click)="clearFilters()">
+            Clear filters
+          </button>
+        }
+      </div>
+    } @else {
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        @for (recipe of filteredRecipes; track recipe.id ?? recipe.title) {
+          <app-recipe-card [recipe]="recipe" />
+        }
+      </div>
+    }
+  }
+</div>

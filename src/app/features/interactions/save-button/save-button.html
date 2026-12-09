@@ -1,0 +1,18 @@
+<button
+  mat-stroked-button
+  type="button"
+  [disabled]="isToggling()"
+  (click)="onToggleSave()"
+  [attr.aria-pressed]="isSaved()"
+  [attr.aria-label]="isSaved() ? 'Remove from saved recipes' : 'Save recipe'"
+  [class]="
+    isSaved()
+      ? '!border-simmer-chip-text/35 !bg-simmer-chip-bg !text-simmer-chip-text'
+      : '!border-simmer-border !text-simmer-heading'
+  "
+>
+  <mat-icon [class]="isSaved() ? 'text-simmer-chip-text' : 'text-simmer-body'" aria-hidden="true">
+    {{ isSaved() ? 'bookmark' : 'bookmark_border' }}
+  </mat-icon>
+  <span>{{ isSaved() ? 'Saved' : 'Save' }}</span>
+</button>

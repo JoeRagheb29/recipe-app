@@ -243,4 +243,76 @@ export class InteractionService {
       })
     );
   }
+
+  /** Watches whether the currently signed-in user has saved the given recipe. */
+  isSaved(recipeId: string): Observable<boolean> {
+    return this.authService.firebaseUser$.pipe(
+      switchMap((fbUser) => {
+        if (!fbUser) {
+          return of(false);
+        }
+
+        return runInInjectionContext(this.injector, () => {
+          const savedRef = doc(this.firestore, 'users', fbUser.uid, 'saved', recipeId);
+          return docData(savedRef).pipe(map((data) => data !== undefined));
+        });
+      })
+    );
+  }
+
+  /** Toggles saving the given recipe in the current user's saved subcollection. */
+  toggleSave(recipeId: string): Observable<void> {
+    return this.authService.currentUser$.pipe(
+      take(1),
+      switchMap((user) => {
+        if (!user) {
+          return throwError(() => new Error('You must be logged in to save a recipe.'));
+        }
+
+        return from(
+          runInInjectionContext(this.injector, () =>
+            runTransaction(this.firestore, async (transaction) => {
+              const savedRef = doc(this.firestore, 'users', user.uid, 'saved', recipeId);
+              const savedSnap = await transaction.get(savedRef);
+
+              if (savedSnap.exists()) {
+                transaction.delete(savedRef);
+              } else {
+                transaction.set(savedRef, {
+                  recipeId,
+                  savedAt: serverTimestamp(),
+                });
+              }
+            })
+          )
+        );
+      })
+    );
+  }
+
+  /** Streams the currently signed-in user's saved recipe ids ordered newest saved first. */
+  watchSavedIds(): Observable<string[]> {
+    return this.authService.firebaseUser$.pipe(
+      switchMap((fbUser) => {
+        if (!fbUser) {
+          return of([]);
+        }
+
+        return runInInjectionContext(this.injector, () => {
+          const savedRef = collection(this.firestore, 'users', fbUser.uid, 'saved');
+          const savedQuery = query(savedRef, orderBy('savedAt', 'desc'));
+          return collectionData(savedQuery, { idField: 'id' }).pipe(
+            map((docs) =>
+              docs
+                .map((item) => {
+                  const record = item as { id?: string; recipeId?: string };
+                  return record.recipeId ?? record.id ?? '';
+                })
+                .filter((id) => id.length > 0)
+            )
+          );
+        });
+      })
+    );
+  }
 }

@@ -19,6 +19,7 @@ import { TimeFormatPipe } from './pipes/time-format-pipe';
 import { StarRating } from './components/star-rating/star-rating';
 import { TimeAgoPipe } from './pipes/time-ago-pipe';
 import { EditCommentDialog } from './components/edit-comment-dialog/edit-comment-dialog';
+import { RecipeFilterPipe } from './pipes/recipe-filter-pipe';
 
 const MATERIAL_MODULES = [
   MatButtonModule,
@@ -37,6 +38,7 @@ const SHARED_DECLARATIONS = [
   RecipeCard,
   TimeFormatPipe,
   TimeAgoPipe,
+  RecipeFilterPipe,
   StarRating,
   ConfirmDialog,
   CuisineDialog,
