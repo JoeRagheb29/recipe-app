@@ -45,7 +45,8 @@ export class Saved implements OnInit {
           this.isLoading.set(false);
           this.loadError.set('');
         },
-        error: () => {
+        error: (error: unknown) => {
+          console.error('saved load failed', error);
           this.isLoading.set(false);
           this.loadError.set('Unable to load saved recipes right now. Please try again shortly.');
         },

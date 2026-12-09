@@ -42,7 +42,10 @@ export class SaveButton {
     this.interactionService
       .toggleSave(this.recipeId())
       .pipe(
-        catchError(() => EMPTY),
+        catchError((error: unknown) => {
+          console.error('toggleSave failed', error);
+          return EMPTY;
+        }),
         finalize(() => {
           this.isToggling.set(false);
         }),

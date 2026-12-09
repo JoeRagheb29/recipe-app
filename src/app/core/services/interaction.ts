@@ -14,7 +14,7 @@ import {
   serverTimestamp,
   updateDoc,
 } from '@angular/fire/firestore';
-import { Observable, from, map, of, switchMap, take, throwError } from 'rxjs';
+import { Observable, catchError, from, map, of, switchMap, take, throwError } from 'rxjs';
 import { Comment } from '../models/comment';
 import { Review } from '../models/review';
 import { AuthService } from './auth';
@@ -254,7 +254,13 @@ export class InteractionService {
 
         return runInInjectionContext(this.injector, () => {
           const savedRef = doc(this.firestore, 'users', fbUser.uid, 'saved', recipeId);
-          return docData(savedRef).pipe(map((data) => data !== undefined));
+          return docData(savedRef).pipe(
+            map((data) => data !== undefined),
+            catchError((error: unknown) => {
+              console.error('isSaved failed', error);
+              return of(false);
+            })
+          );
         });
       })
     );
