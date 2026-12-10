@@ -91,6 +91,14 @@
         <div class="pt-4 border-t border-simmer-border flex flex-wrap items-center gap-3">
           <app-like-button [recipeId]="r.id!" [likesCount]="r.likesCount" />
           <app-save-button [recipeId]="r.id!" />
+          <button
+            mat-flat-button
+            color="primary"
+            type="button"
+            (click)="openAddToPlanDialog(r.id!)"
+          >
+            + Add to Meal Plan
+          </button>
         </div>
       </div>
     </section>

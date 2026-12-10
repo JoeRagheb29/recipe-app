@@ -1,0 +1,68 @@
+<div class="px-6 pt-5 pb-1">
+  <h2 mat-dialog-title class="!p-0 !m-0 !text-xl !font-bold !text-simmer-heading">
+    Add to meal plan
+  </h2>
+  <p class="mt-1 mb-0 text-sm text-simmer-body">{{ weekRange }} · Select an available slot</p>
+</div>
+
+<mat-dialog-content class="!pt-4">
+  @if (isLoading()) {
+    <div class="flex items-center justify-center py-8">
+      <mat-spinner diameter="32" />
+    </div>
+  } @else {
+    <div class="space-y-4">
+      @for (meal of mealTypes; track meal.value) {
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <span class="text-sm font-semibold text-simmer-heading w-24 shrink-0">
+            {{ meal.label }}
+          </span>
+
+          <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+            @for (day of mealDays; track day.value) {
+              @let taken = isSlotTaken(day.value, meal.value);
+              @let selected = isSlotSelected(day.value, meal.value);
+              <button
+                type="button"
+                [disabled]="taken || isSaving()"
+                (click)="selectSlot(day.value, meal.value)"
+                [attr.aria-label]="day.label + ' ' + meal.label + (taken ? ' (taken)' : '')"
+                [attr.aria-pressed]="selected"
+                [class]="
+                  taken
+                    ? 'w-10 h-10 rounded-full text-xs font-medium border border-simmer-border bg-simmer-footer text-simmer-body/40 cursor-not-allowed line-through'
+                    : selected
+                      ? 'w-10 h-10 rounded-full text-xs font-semibold border border-simmer-primary bg-simmer-primary text-white cursor-pointer'
+                      : 'w-10 h-10 rounded-full text-xs font-medium border border-simmer-border bg-white text-simmer-heading hover:bg-simmer-peach hover:border-simmer-primary/40 cursor-pointer transition-colors'
+                "
+              >
+                {{ day.shortLabel }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <p role="alert" class="mt-4 mb-0 text-xs font-medium text-red-700">
+      {{ errorMessage() }}
+    </p>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end" class="!px-6 !pb-5 !pt-3 gap-2">
+  <button mat-button type="button" [disabled]="isSaving()" [mat-dialog-close]="false">
+    Cancel
+  </button>
+  <button
+    mat-flat-button
+    color="primary"
+    type="button"
+    [disabled]="!selectedSlot() || isSaving() || isLoading()"
+    (click)="onConfirm()"
+  >
+    {{ isSaving() ? 'Adding...' : 'Add to plan' }}
+  </button>
+</mat-dialog-actions>

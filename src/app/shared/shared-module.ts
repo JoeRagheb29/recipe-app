@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { NgModule } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -20,9 +21,11 @@ import { StarRating } from './components/star-rating/star-rating';
 import { TimeAgoPipe } from './pipes/time-ago-pipe';
 import { EditCommentDialog } from './components/edit-comment-dialog/edit-comment-dialog';
 import { RecipeFilterPipe } from './pipes/recipe-filter-pipe';
+import { AddToPlanDialog } from './components/add-to-plan-dialog/add-to-plan-dialog';
 
 const MATERIAL_MODULES = [
   MatButtonModule,
+  MatCheckboxModule,
   MatChipsModule,
   MatDialogModule,
   MatFormFieldModule,
@@ -43,6 +46,7 @@ const SHARED_DECLARATIONS = [
   ConfirmDialog,
   CuisineDialog,
   EditCommentDialog,
+  AddToPlanDialog,
 ];
 
 @NgModule({

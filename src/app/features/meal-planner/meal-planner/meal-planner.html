@@ -1,0 +1,124 @@
+<div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
+  <header class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="m-0 text-xs font-semibold tracking-widest uppercase text-simmer-eyebrow">
+        THIS WEEK
+      </p>
+      <h1 class="mt-1 mb-1 text-3xl sm:text-4xl font-bold text-simmer-heading">Meal planner</h1>
+      <p class="m-0 text-sm sm:text-base text-simmer-body">{{ weekRange }}</p>
+    </div>
+
+    <a mat-flat-button color="primary" routerLink="/meal-planner/shopping-list">
+      <mat-icon aria-hidden="true">shopping_cart</mat-icon>
+      Shopping list
+    </a>
+  </header>
+
+  @if (isLoading()) {
+    <div class="flex flex-col items-center justify-center py-16 gap-3">
+      <mat-spinner diameter="40" />
+      <p class="m-0 text-sm text-simmer-body">Loading meal plan...</p>
+    </div>
+  } @else {
+    @if (loadError()) {
+      <div
+        role="alert"
+        class="rounded-3xl bg-simmer-peach px-6 py-5 text-sm font-medium text-simmer-eyebrow border border-simmer-border"
+      >
+        {{ loadError() }}
+      </div>
+    }
+
+    <div class="bg-white rounded-3xl border border-simmer-border p-4 sm:p-6 overflow-x-auto">
+      <div class="min-w-[880px] space-y-3">
+        <div class="grid grid-cols-[110px_repeat(7,minmax(0,1fr))] gap-3 items-center pb-1">
+          <div></div>
+          @for (day of mealDays; track day.value) {
+            <div class="text-center">
+              <span class="text-xs font-semibold uppercase tracking-wider text-simmer-eyebrow">
+                {{ day.shortLabel }}
+              </span>
+            </div>
+          }
+        </div>
+
+        @for (meal of mealTypes; track meal.value) {
+          <div class="grid grid-cols-[110px_repeat(7,minmax(0,1fr))] gap-3 items-stretch">
+            <div class="flex items-center">
+              <span class="text-sm font-bold text-simmer-heading">{{ meal.label }}</span>
+            </div>
+
+            @for (day of mealDays; track day.value) {
+              @let slot = getSlot(day.value, meal.value);
+              @let slotKey = day.value + '_' + meal.value;
+
+              @if (slot) {
+                <div
+                  class="relative rounded-2xl border border-simmer-border bg-simmer-cream/60 overflow-hidden flex flex-col justify-between min-h-[126px]"
+                >
+                  <button
+                    type="button"
+                    [disabled]="removingKey() === slotKey"
+                    (click)="removeSlot(day.value, meal.value)"
+                    [attr.aria-label]="'Remove ' + slot.recipe.title + ' from ' + day.label + ' ' + meal.label"
+                    class="absolute top-1.5 right-1.5 z-10 w-6 h-6 rounded-full bg-white/90 border border-simmer-border text-simmer-heading hover:bg-simmer-peach flex items-center justify-center cursor-pointer transition-colors"
+                  >
+                    <mat-icon class="!text-[14px] !w-3.5 !h-3.5" aria-hidden="true">
+                      close
+                    </mat-icon>
+                  </button>
+
+                  <a
+                    [routerLink]="['/recipes', slot.recipe.id]"
+                    class="flex flex-col flex-1 no-underline group"
+                  >
+                    <div class="h-16 bg-simmer-beige overflow-hidden shrink-0">
+                      @if (slot.recipe.imageUrl) {
+                        <img
+                          [src]="slot.recipe.imageUrl"
+                          [alt]="slot.recipe.title"
+                          class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform"
+                        />
+                      } @else {
+                        <div
+                          class="w-full h-full flex items-center justify-center text-simmer-eyebrow/45"
+                        >
+                          <mat-icon class="!text-2xl !w-6 !h-6" aria-hidden="true">
+                            restaurant
+                          </mat-icon>
+                        </div>
+                      }
+                    </div>
+
+                    <div class="p-2 flex flex-col gap-1 flex-1">
+                      <span
+                        class="text-xs font-semibold text-simmer-heading leading-snug line-clamp-2 group-hover:text-simmer-eyebrow"
+                      >
+                        {{ slot.recipe.title }}
+                      </span>
+                      <span class="mt-auto text-[11px] text-simmer-body inline-flex items-center gap-1">
+                        <mat-icon class="!text-[12px] !w-3 !h-3" aria-hidden="true">
+                          schedule
+                        </mat-icon>
+                        {{ slot.recipe.cookingTime | timeFormat }}
+                      </span>
+                    </div>
+                  </a>
+                </div>
+              } @else {
+                <button
+                  type="button"
+                  (click)="openPickDialog(day, meal)"
+                  [attr.aria-label]="'Add recipe to ' + day.label + ' ' + meal.label"
+                  class="min-h-[126px] rounded-2xl border border-dashed border-simmer-border bg-simmer-cream/35 hover:bg-simmer-peach/50 hover:border-simmer-primary/40 flex items-center justify-center text-simmer-body hover:text-simmer-eyebrow cursor-pointer transition-colors"
+                >
+                  <mat-icon aria-hidden="true">add</mat-icon>
+                </button>
+              }
+            }
+          </div>
+        }
+      </div>
+    </div>
+  }
+</div>

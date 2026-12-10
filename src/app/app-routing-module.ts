@@ -34,6 +34,12 @@ const routes: Routes = [
     loadChildren: () =>
       import('./features/search-saved/search-saved-module').then((m) => m.SearchSavedModule),
   },
+  {
+    path: 'meal-planner',
+    canActivate: [authGuard],
+    loadChildren: () =>
+      import('./features/meal-planner/meal-planner-module').then((m) => m.MealPlannerModule),
+  },
   { path: '**', redirectTo: 'recipes' },
 ];
 

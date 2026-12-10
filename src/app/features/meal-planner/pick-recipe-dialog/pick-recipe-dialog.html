@@ -1,0 +1,121 @@
+<div class="px-6 pt-5 pb-1">
+  <h2 mat-dialog-title class="!p-0 !m-0 !text-xl !font-bold !text-simmer-heading">
+    Pick a recipe
+  </h2>
+  <p class="mt-1 mb-0 text-sm text-simmer-body">{{ data.dayLabel }} · {{ data.mealLabel }}</p>
+</div>
+
+<mat-dialog-content class="!pt-4 space-y-4">
+  <mat-form-field appearance="outline" class="w-full" subscriptSizing="dynamic">
+    <mat-icon matPrefix class="text-simmer-body mr-1" aria-hidden="true">search</mat-icon>
+    <mat-label>Search recipes</mat-label>
+    <input
+      matInput
+      type="text"
+      [formControl]="searchControl"
+      placeholder="Filter by recipe title..."
+    />
+    @if (searchQuery()) {
+      <button
+        mat-icon-button
+        matSuffix
+        type="button"
+        aria-label="Clear search"
+        (click)="searchControl.setValue('')"
+      >
+        <mat-icon>close</mat-icon>
+      </button>
+    }
+  </mat-form-field>
+
+  <mat-chip-listbox
+    aria-label="Recipe source"
+    [value]="source()"
+    (change)="onSourceChange($event)"
+    class="block"
+  >
+    <mat-chip-option value="saved">Saved recipes</mat-chip-option>
+    <mat-chip-option value="feed">Recipe feed</mat-chip-option>
+  </mat-chip-listbox>
+
+  @if (errorMessage()) {
+    <div
+      role="alert"
+      class="rounded-2xl bg-simmer-peach px-4 py-3 text-xs font-medium text-simmer-eyebrow border border-simmer-border"
+    >
+      {{ errorMessage() }}
+    </div>
+  }
+
+  @if (isLoading()) {
+    <div class="flex items-center justify-center py-10">
+      <mat-spinner diameter="32" />
+    </div>
+  } @else if (filteredRecipes().length === 0) {
+    <div class="rounded-2xl border border-simmer-border bg-simmer-cream px-4 py-8 text-center">
+      <p class="m-0 text-sm font-medium text-simmer-heading">
+        @if (source() === 'saved' && savedRecipes().length === 0) {
+          No saved recipes yet
+        } @else {
+          No matching recipes
+        }
+      </p>
+      <p class="mt-1 mb-0 text-xs text-simmer-body">
+        @if (source() === 'saved' && savedRecipes().length === 0) {
+          Switch to Recipe feed to pick from all dishes.
+        } @else {
+          Try a different search term.
+        }
+      </p>
+    </div>
+  } @else {
+    <ul class="m-0 p-0 list-none divide-y divide-simmer-border max-h-80 overflow-y-auto pr-1">
+      @for (recipe of filteredRecipes(); track recipe.id ?? recipe.title) {
+        <li class="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-12 h-12 rounded-xl overflow-hidden bg-simmer-beige shrink-0">
+              @if (recipe.imageUrl) {
+                <img
+                  [src]="recipe.imageUrl"
+                  [alt]="recipe.title"
+                  class="w-full h-full object-cover"
+                />
+              } @else {
+                <div
+                  class="w-full h-full flex items-center justify-center text-simmer-eyebrow/45"
+                >
+                  <mat-icon class="!text-xl !w-5 !h-5" aria-hidden="true">restaurant</mat-icon>
+                </div>
+              }
+            </div>
+
+            <div class="min-w-0">
+              <p class="m-0 text-sm font-semibold text-simmer-heading truncate">
+                {{ recipe.title }}
+              </p>
+              <p class="mt-0.5 mb-0 text-xs text-simmer-body">
+                {{ recipe.cuisine }} · {{ recipe.cookingTime | timeFormat }}
+              </p>
+            </div>
+          </div>
+
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="isSaving()"
+            (click)="selectRecipe(recipe)"
+            class="shrink-0 !border-simmer-primary/40 !text-simmer-eyebrow"
+          >
+            + Select
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end" class="!px-6 !pb-5 !pt-2">
+  <button mat-button type="button" [disabled]="isSaving()" [mat-dialog-close]="false">
+    Cancel
+  </button>
+</mat-dialog-actions>
