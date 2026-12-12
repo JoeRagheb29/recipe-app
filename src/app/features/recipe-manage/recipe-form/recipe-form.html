@@ -1,9 +1,9 @@
 <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
   <a
-    routerLink="/recipes"
+    [routerLink]="isEditMode && loadedRecipe() ? ['/profile', loadedRecipe()!.authorId] : '/recipes'"
     class="inline-flex items-center gap-1.5 text-sm font-medium text-simmer-eyebrow hover:underline no-underline"
   >
-    ← Recipes
+    {{ isEditMode ? '← My profile' : '← Recipes' }}
   </a>
 
   <header class="mt-4 mb-8">
@@ -396,7 +396,13 @@
         </div>
 
         <div class="flex items-center gap-3 ml-auto">
-          <a mat-stroked-button routerLink="/recipes" class="!border-simmer-border !text-simmer-heading">
+          <a
+            mat-stroked-button
+            [routerLink]="
+              isEditMode && loadedRecipe() ? ['/profile', loadedRecipe()!.authorId] : '/recipes'
+            "
+            class="!border-simmer-border !text-simmer-heading"
+          >
             Cancel
           </a>
           <button

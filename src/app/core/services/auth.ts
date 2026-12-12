@@ -40,7 +40,7 @@ export class AuthService {
 
       return runInInjectionContext(this.injector, () => {
         const userRef = doc(this.firestore, 'users', fbUser.uid);
-        return docData(userRef).pipe(
+        return docData(userRef, { idField: 'uid' }).pipe(
           map((data) => (data ? (data as User) : this.fallbackUser(fbUser))),
           catchError(() => of(this.fallbackUser(fbUser)))
         );

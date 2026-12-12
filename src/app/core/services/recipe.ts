@@ -12,8 +12,9 @@ import {
   query,
   serverTimestamp,
   updateDoc,
+  where,
 } from '@angular/fire/firestore';
-import { Observable, from, map, switchMap, take, throwError } from 'rxjs';
+import { Observable, from, map, of, switchMap, take, throwError } from 'rxjs';
 import { Recipe, RecipeInput } from '../models/recipe';
 import { AuthService } from './auth';
 
@@ -29,6 +30,19 @@ export class RecipeService {
       const recipesRef = collection(this.firestore, 'recipes');
       const recipesQuery = query(recipesRef, orderBy('createdAt', 'desc'));
       return collectionData(recipesQuery, { idField: 'id' }) as Observable<Recipe[]>;
+    });
+  }
+
+  /** Streams recipes authored by a specific user. */
+  getByAuthor(authorId: string): Observable<Recipe[]> {
+    if (!authorId) {
+      return of([]);
+    }
+
+    return runInInjectionContext(this.injector, () => {
+      const recipesRef = collection(this.firestore, 'recipes');
+      const authorQuery = query(recipesRef, where('authorId', '==', authorId));
+      return collectionData(authorQuery, { idField: 'id' }) as Observable<Recipe[]>;
     });
   }
 

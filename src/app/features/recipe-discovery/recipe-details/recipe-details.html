@@ -78,13 +78,21 @@
             </p>
           }
 
-          <div class="mt-5 flex items-center gap-2.5">
-            <app-user-avatar
-              [name]="r.authorName"
-              [photoUrl]="r.authorPhotoURL"
-              [size]="34"
-            />
-            <span class="text-sm font-medium text-simmer-heading">{{ r.authorName }}</span>
+          <div class="mt-5 flex flex-wrap items-center gap-3">
+            <a
+              [routerLink]="['/profile', r.authorId]"
+              class="inline-flex items-center gap-2.5 no-underline group"
+            >
+              <app-user-avatar
+                [name]="r.authorName"
+                [photoUrl]="r.authorPhotoURL"
+                [size]="34"
+              />
+              <span class="text-sm font-medium text-simmer-heading group-hover:underline">
+                {{ r.authorName }}
+              </span>
+            </a>
+            <app-follow-button [userId]="r.authorId" />
           </div>
         </div>
 

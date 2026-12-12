@@ -10,7 +10,18 @@ import {
 } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, combineLatest, filter, finalize, map, of, switchMap, take, tap } from 'rxjs';
+import {
+  catchError,
+  combineLatest,
+  filter,
+  finalize,
+  map,
+  of,
+  switchMap,
+  take,
+  tap,
+  throwError,
+} from 'rxjs';
 import {
   CATEGORIES,
   Category,
@@ -255,16 +266,26 @@ export class RecipeForm implements OnInit, OnDestroy {
       ? this.cloudinaryService.upload(this.selectedFile)
       : of(existingImageUrl);
 
-    imageUrl$
+    this.authService.currentUser$
       .pipe(
-        switchMap((imageUrl) => {
-          const payload = this.buildPayload(imageUrl);
-          if (this.isEditMode && this.recipeId) {
-            return this.recipeService
-              .update(this.recipeId, payload)
-              .pipe(map(() => 'updated' as const));
+        take(1),
+        switchMap((user) => {
+          if (!user) {
+            return throwError(() => new Error('You must be logged in to save a recipe.'));
           }
-          return this.recipeService.create(payload).pipe(map(() => 'created' as const));
+          return imageUrl$.pipe(
+            switchMap((imageUrl) => {
+              const payload = this.buildPayload(imageUrl);
+              if (this.isEditMode && this.recipeId) {
+                return this.recipeService
+                  .update(this.recipeId, payload)
+                  .pipe(map(() => ({ outcome: 'updated' as const, uid: user.uid })));
+              }
+              return this.recipeService
+                .create(payload)
+                .pipe(map(() => ({ outcome: 'created' as const, uid: user.uid })));
+            })
+          );
         }),
         finalize(() => {
           this.isSaving.set(false);
@@ -272,11 +293,11 @@ export class RecipeForm implements OnInit, OnDestroy {
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe({
-        next: (outcome) => {
+        next: ({ outcome, uid }) => {
           if (outcome === 'updated') {
             this.notificationService.success('Recipe changes saved');
           }
-          void this.router.navigate(['/recipes']);
+          void this.router.navigate(['/profile', uid]);
         },
         error: () => {
           this.errorMessage.set('Could not save your recipe. Please try again.');
@@ -318,7 +339,7 @@ export class RecipeForm implements OnInit, OnDestroy {
       .subscribe({
         next: () => {
           this.notificationService.success(`${title} was deleted`);
-          void this.router.navigate(['/recipes']);
+          void this.router.navigate(['/profile', recipe.authorId]);
         },
         error: () => {
           this.errorMessage.set('Could not delete this recipe. Please try again.');
