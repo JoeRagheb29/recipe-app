@@ -1,0 +1,134 @@
+<div class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
+  <a
+    routerLink="/recipes"
+    class="inline-flex items-center text-sm font-medium text-simmer-eyebrow hover:underline no-underline"
+  >
+    ← Back to recipes
+  </a>
+
+  @if (isLoading()) {
+    <div class="flex flex-col items-center justify-center py-20 gap-3">
+      <mat-spinner diameter="40" />
+      <p class="m-0 text-sm text-simmer-body">Loading profile...</p>
+    </div>
+  } @else if (loadError()) {
+    <div
+      role="alert"
+      class="mt-6 rounded-3xl bg-simmer-peach px-6 py-5 text-sm font-medium text-simmer-eyebrow border border-simmer-border"
+    >
+      {{ loadError() }}
+    </div>
+  } @else if (profileNotFound()) {
+    <section class="mt-6 bg-white rounded-3xl border border-simmer-border px-6 py-16 text-center">
+      <h1 class="m-0 text-2xl font-bold text-simmer-heading">Profile not found</h1>
+      <p class="mt-2 mb-6 text-sm text-simmer-body">
+        This profile may have been removed or the link is incorrect.
+      </p>
+      <a mat-flat-button color="primary" routerLink="/recipes">Back to recipes</a>
+    </section>
+  } @else {
+    @let user = profile()!;
+
+    <section
+      class="mt-5 bg-simmer-beige rounded-3xl border border-simmer-border p-6 sm:p-9 flex flex-col sm:flex-row sm:items-center gap-5 sm:gap-7"
+    >
+      <app-user-avatar [name]="user.displayName" [photoUrl]="user.photoURL" [size]="96" />
+
+      <div class="flex-1 min-w-0">
+        <p class="m-0 text-xs font-semibold tracking-widest uppercase text-simmer-eyebrow">
+          {{ isOwnProfile() ? 'YOUR SIMMER PROFILE' : 'FROM THE SIMMER COMMUNITY' }}
+        </p>
+        <h1 class="mt-1 mb-0 text-3xl sm:text-4xl font-bold text-simmer-heading">
+          {{ user.displayName || 'Home cook' }}
+        </h1>
+        @if (user.bio) {
+          <p class="mt-2 mb-0 text-sm sm:text-base text-simmer-body leading-relaxed">
+            {{ user.bio }}
+          </p>
+        }
+        <div class="mt-4 flex items-center gap-5 text-sm text-simmer-body">
+          <span>
+            <strong class="text-simmer-heading">{{ recipes().length }}</strong>
+            {{ recipes().length === 1 ? 'recipe' : 'recipes' }}
+          </span>
+          <span>
+            <strong class="text-simmer-heading">{{ followerCount() }}</strong>
+            {{ followerCount() === 1 ? 'follower' : 'followers' }}
+          </span>
+        </div>
+      </div>
+
+      @if (isOwnProfile()) {
+        <a mat-flat-button color="primary" routerLink="/recipes/manage/new">+ Add Recipe</a>
+      } @else {
+        <app-follow-button [userId]="user.uid" />
+      }
+    </section>
+
+    <section class="mt-10">
+      <div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p class="m-0 text-xs font-semibold tracking-widest uppercase text-simmer-eyebrow">
+            {{ isOwnProfile() ? 'YOUR COOKBOOK' : 'COMMUNITY COOKBOOK' }}
+          </p>
+          <h2 class="mt-1 mb-0 text-2xl sm:text-3xl font-bold text-simmer-heading">Recipes</h2>
+        </div>
+      </div>
+
+      @if (deleteError()) {
+        <div
+          role="alert"
+          class="mb-5 rounded-2xl bg-simmer-peach px-4 py-3 text-sm font-medium text-simmer-eyebrow border border-simmer-border"
+        >
+          {{ deleteError() }}
+        </div>
+      }
+
+      @if (recipes().length === 0) {
+        <div class="bg-white rounded-3xl border border-simmer-border px-6 py-14 text-center">
+          <h3 class="m-0 text-xl font-bold text-simmer-heading">No recipes yet</h3>
+          @if (isOwnProfile()) {
+            <p class="mt-2 mb-6 text-sm text-simmer-body">
+              Add a dish to start your community cookbook.
+            </p>
+            <a mat-flat-button color="primary" routerLink="/recipes/manage/new">+ Add Recipe</a>
+          } @else {
+            <p class="mt-2 mb-0 text-sm text-simmer-body">
+              This cook hasn't shared any recipes yet.
+            </p>
+          }
+        </div>
+      } @else {
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          @for (recipe of recipes(); track recipe.id ?? recipe.title) {
+            <article class="flex flex-col gap-3">
+              <app-recipe-card [recipe]="recipe" />
+              @if (isOwnProfile()) {
+                <div class="flex items-center justify-end gap-2">
+                  <button
+                    mat-stroked-button
+                    type="button"
+                    [disabled]="deletingRecipeId() === recipe.id"
+                    (click)="editRecipe(recipe.id)"
+                    class="!border-simmer-border !text-simmer-heading"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    mat-button
+                    type="button"
+                    [disabled]="deletingRecipeId() !== null"
+                    (click)="deleteRecipe(recipe)"
+                    class="!text-simmer-eyebrow"
+                  >
+                    {{ deletingRecipeId() === recipe.id ? 'Deleting...' : 'Delete' }}
+                  </button>
+                </div>
+              }
+            </article>
+          }
+        </div>
+      }
+    </section>
+  }
+</div>
