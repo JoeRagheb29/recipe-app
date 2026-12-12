@@ -1,0 +1,27 @@
+@if (userId() && currentUid() !== userId()) {
+  <div class="flex flex-col items-start gap-1">
+    <button
+      mat-stroked-button
+      type="button"
+      [disabled]="isSaving()"
+      (click)="toggleFollow()"
+      [attr.aria-pressed]="isFollowing()"
+      [class]="
+        isFollowing()
+          ? '!border-simmer-chip-text/35 !bg-simmer-chip-bg !text-simmer-chip-text'
+          : '!border-simmer-border !text-simmer-heading'
+      "
+    >
+      @if (isSaving()) {
+        Updating...
+      } @else if (isFollowing()) {
+        Following ✓
+      } @else {
+        Follow
+      }
+    </button>
+    @if (errorMessage()) {
+      <span role="alert" class="text-xs text-simmer-eyebrow">{{ errorMessage() }}</span>
+    }
+  </div>
+}

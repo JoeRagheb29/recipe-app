@@ -22,6 +22,7 @@ import { TimeAgoPipe } from './pipes/time-ago-pipe';
 import { EditCommentDialog } from './components/edit-comment-dialog/edit-comment-dialog';
 import { RecipeFilterPipe } from './pipes/recipe-filter-pipe';
 import { AddToPlanDialog } from './components/add-to-plan-dialog/add-to-plan-dialog';
+import { FollowButton } from './components/follow-button/follow-button';
 
 const MATERIAL_MODULES = [
   MatButtonModule,
@@ -47,6 +48,7 @@ const SHARED_DECLARATIONS = [
   CuisineDialog,
   EditCommentDialog,
   AddToPlanDialog,
+  FollowButton,
 ];
 
 @NgModule({
