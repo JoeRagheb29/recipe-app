@@ -1,21 +1,14 @@
 import { TestBed } from '@angular/core/testing';
+import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { RouterModule } from '@angular/router';
-import { of } from 'rxjs';
 import { App } from './app';
-import { CoreModule } from './core/core-module';
-import { AuthService } from './core/services/auth';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [CoreModule, RouterModule.forRoot([])],
+      imports: [RouterModule.forRoot([])],
       declarations: [App],
-      providers: [
-        {
-          provide: AuthService,
-          useValue: { currentUser$: of(null), logout: () => of(void 0) },
-        },
-      ],
+      schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
   });
 

@@ -18,6 +18,7 @@ describe('RecipeCard', () => {
     imageUrl: null,
     ingredients: [{ name: 'Gnocchi', amount: 400, unit: 'g', category: 'Pantry' }],
     steps: ['Boil and serve.'],
+    nutrition: { calories: null, protein: null, carbs: null, fat: null },
     authorId: 'u1',
     authorName: 'Chef Ana',
     authorPhotoURL: null,
