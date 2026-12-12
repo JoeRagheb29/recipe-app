@@ -35,6 +35,12 @@ const routes: Routes = [
       import('./features/search-saved/search-saved-module').then((m) => m.SearchSavedModule),
   },
   {
+    path: 'profile',
+    canActivate: [authGuard],
+    loadChildren: () =>
+      import('./features/profile/profile-module').then((m) => m.ProfileModule),
+  },
+  {
     path: 'meal-planner',
     canActivate: [authGuard],
     loadChildren: () =>

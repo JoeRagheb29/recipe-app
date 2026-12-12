@@ -1,12 +1,23 @@
 import { TestBed } from '@angular/core/testing';
-import { Recipe } from './recipe';
+import { Firestore } from '@angular/fire/firestore';
+import { of } from 'rxjs';
+import { AuthService } from './auth';
+import { RecipeService } from './recipe';
 
-describe('Recipe', () => {
-  let service: Recipe;
+describe('RecipeService', () => {
+  let service: RecipeService;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({});
-    service = TestBed.inject(Recipe);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: Firestore, useValue: {} },
+        {
+          provide: AuthService,
+          useValue: { firebaseUser$: of(null), currentUser$: of(null) },
+        },
+      ],
+    });
+    service = TestBed.inject(RecipeService);
   });
 
   it('should be created', () => {

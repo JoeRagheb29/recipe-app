@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { SharedModule } from '../../shared-module';
 import { CuisineDialog } from './cuisine-dialog';
 
 describe('CuisineDialog', () => {
@@ -7,7 +9,11 @@ describe('CuisineDialog', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [CuisineDialog],
+      imports: [SharedModule],
+      providers: [
+        { provide: MatDialogRef, useValue: { close: () => undefined } },
+        { provide: MAT_DIALOG_DATA, useValue: { selected: 'Italian' } },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(CuisineDialog);
@@ -17,5 +23,6 @@ describe('CuisineDialog', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+    expect(component.cuisines).toEqual(['Italian', 'Mediterranean', 'Mexican', 'American']);
   });
 });

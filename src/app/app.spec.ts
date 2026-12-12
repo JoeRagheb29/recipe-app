@@ -1,12 +1,21 @@
 import { TestBed } from '@angular/core/testing';
 import { RouterModule } from '@angular/router';
+import { of } from 'rxjs';
 import { App } from './app';
+import { CoreModule } from './core/core-module';
+import { AuthService } from './core/services/auth';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [RouterModule.forRoot([])],
+      imports: [CoreModule, RouterModule.forRoot([])],
       declarations: [App],
+      providers: [
+        {
+          provide: AuthService,
+          useValue: { currentUser$: of(null), logout: () => of(void 0) },
+        },
+      ],
     }).compileComponents();
   });
 

@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { SharedModule } from '../../shared-module';
 import { StarRating } from './star-rating';
 
 describe('StarRating', () => {
@@ -7,7 +8,7 @@ describe('StarRating', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [StarRating],
+      imports: [SharedModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(StarRating);
@@ -17,5 +18,6 @@ describe('StarRating', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+    expect(component.stars.length).toBe(5);
   });
 });
