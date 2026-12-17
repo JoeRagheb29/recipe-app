@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, Inject, Optional } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { CUISINES, Cuisine } from '../../../core/models/recipe';
 
@@ -13,9 +13,12 @@ export interface CuisineDialogData {
   templateUrl: './cuisine-dialog.html',
 })
 export class CuisineDialog {
-  readonly dialogRef = inject<MatDialogRef<CuisineDialog, Cuisine | undefined>>(MatDialogRef);
-  readonly data = inject<CuisineDialogData | null>(MAT_DIALOG_DATA, { optional: true });
-  readonly cuisines = CUISINES;
+  cuisines = CUISINES;
+
+  constructor(
+    public dialogRef: MatDialogRef<CuisineDialog, Cuisine | undefined>,
+    @Optional() @Inject(MAT_DIALOG_DATA) public data: CuisineDialogData | null
+  ) {}
 
   selectCuisine(cuisine: Cuisine): void {
     this.dialogRef.close(cuisine);

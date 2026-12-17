@@ -1,4 +1,4 @@
-import { EnvironmentInjector, Service, inject, runInInjectionContext } from '@angular/core';
+import { EnvironmentInjector, Injectable, runInInjectionContext } from '@angular/core';
 import {
   Auth,
   User as FirebaseUser,
@@ -9,7 +9,6 @@ import {
   updateProfile,
 } from '@angular/fire/auth';
 import {
-  FieldValue,
   Firestore,
   Timestamp,
   doc,
@@ -20,34 +19,39 @@ import {
 import { Observable, catchError, from, map, of, shareReplay, switchMap, throwError } from 'rxjs';
 import { User } from '../models/user';
 
-@Service()
+@Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly auth = inject(Auth);
-  private readonly firestore = inject(Firestore);
-  private readonly injector = inject(EnvironmentInjector);
+  firebaseUser$: Observable<FirebaseUser | null>;
+  isLoggedIn$: Observable<boolean>;
+  currentUser$: Observable<User | null>;
 
-  readonly firebaseUser$: Observable<FirebaseUser | null> = authState(this.auth);
+  constructor(
+    private auth: Auth,
+    private firestore: Firestore,
+    private injector: EnvironmentInjector
+  ) {
+    this.firebaseUser$ = authState(this.auth);
 
-  readonly isLoggedIn$: Observable<boolean> = this.firebaseUser$.pipe(
-    map((fbUser) => fbUser !== null)
-  );
+    this.isLoggedIn$ = this.firebaseUser$.pipe(map((fbUser) => fbUser !== null));
 
-  readonly currentUser$: Observable<User | null> = this.firebaseUser$.pipe(
-    switchMap((fbUser) => {
-      if (!fbUser) {
-        return of(null);
-      }
+    // Whenever Firebase Auth user changes, load their profile document from Firestore.
+    this.currentUser$ = this.firebaseUser$.pipe(
+      switchMap((fbUser) => {
+        if (!fbUser) {
+          return of(null);
+        }
 
-      return runInInjectionContext(this.injector, () => {
-        const userRef = doc(this.firestore, 'users', fbUser.uid);
-        return docData(userRef, { idField: 'uid' }).pipe(
-          map((data) => (data ? (data as User) : this.fallbackUser(fbUser))),
-          catchError(() => of(this.fallbackUser(fbUser)))
-        );
-      });
-    }),
-    shareReplay({ bufferSize: 1, refCount: true })
-  );
+        return this.runInContext(() => {
+          const userRef = doc(this.firestore, 'users', fbUser.uid);
+          return docData(userRef, { idField: 'uid' }).pipe(
+            map((data) => (data ? (data as User) : this.fallbackUser(fbUser))),
+            catchError(() => of(this.fallbackUser(fbUser)))
+          );
+        });
+      }),
+      shareReplay({ bufferSize: 1, refCount: true })
+    );
+  }
 
   isLoggedIn(): boolean {
     return this.auth.currentUser !== null;
@@ -55,24 +59,22 @@ export class AuthService {
 
   register(email: string, password: string, displayName: string): Observable<void> {
     return from(this.createAccount(email, password, displayName)).pipe(
-      catchError((error: unknown) => throwError(() => new Error(this.mapAuthError(error))))
+      catchError((error) => throwError(() => new Error(this.mapAuthError(error))))
     );
   }
 
   login(email: string, password: string): Observable<void> {
     return from(
-      runInInjectionContext(this.injector, () =>
-        signInWithEmailAndPassword(this.auth, email.trim(), password)
-      )
+      this.runInContext(() => signInWithEmailAndPassword(this.auth, email.trim(), password))
     ).pipe(
-      map(() => void 0),
-      catchError((error: unknown) => throwError(() => new Error(this.mapAuthError(error))))
+      map(() => undefined),
+      catchError((error) => throwError(() => new Error(this.mapAuthError(error))))
     );
   }
 
   logout(): Observable<void> {
-    return from(runInInjectionContext(this.injector, () => signOut(this.auth))).pipe(
-      catchError((error: unknown) => throwError(() => new Error(this.mapAuthError(error))))
+    return from(this.runInContext(() => signOut(this.auth))).pipe(
+      catchError((error) => throwError(() => new Error(this.mapAuthError(error))))
     );
   }
 
@@ -84,22 +86,22 @@ export class AuthService {
     const trimmedName = displayName.trim();
     const trimmedEmail = email.trim();
 
-    const credential = await runInInjectionContext(this.injector, () =>
+    const credential = await this.runInContext(() =>
       createUserWithEmailAndPassword(this.auth, trimmedEmail, password)
     );
 
-    await runInInjectionContext(this.injector, () =>
+    await this.runInContext(() =>
       updateProfile(credential.user, { displayName: trimmedName })
     );
 
-    const newUser: Omit<User, 'createdAt'> & { createdAt: FieldValue } = {
+    const newUser = {
       uid: credential.user.uid,
       email: credential.user.email ?? trimmedEmail,
       displayName: trimmedName,
       createdAt: serverTimestamp(),
     };
 
-    await runInInjectionContext(this.injector, () => {
+    await this.runInContext(() => {
       const userRef = doc(this.firestore, 'users', credential.user.uid);
       return setDoc(userRef, newUser);
     });
@@ -116,13 +118,7 @@ export class AuthService {
   }
 
   private mapAuthError(error: unknown): string {
-    const code =
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      typeof error.code === 'string'
-        ? error.code
-        : '';
+    const code = (error as { code?: string })?.code ?? '';
 
     switch (code) {
       case 'auth/wrong-password':
@@ -144,5 +140,10 @@ export class AuthService {
       default:
         return 'Something went wrong. Please try again.';
     }
+  }
+
+  // AngularFire requires Firebase calls inside async code to run in an injection context.
+  private runInContext<T>(fn: () => T): T {
+    return runInInjectionContext(this.injector, fn);
   }
 }

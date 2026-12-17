@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, Input } from '@angular/core';
 import { Ingredient } from '../../../core/models/recipe';
 
 @Component({
@@ -8,5 +8,5 @@ import { Ingredient } from '../../../core/models/recipe';
   styleUrl: './ingredients-list.css',
 })
 export class IngredientsList {
-  readonly ingredients = input<Ingredient[]>([]);
+  @Input() ingredients: Ingredient[] = [];
 }

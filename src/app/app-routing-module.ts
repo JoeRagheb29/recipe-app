@@ -2,6 +2,7 @@ import { NgModule } from '@angular/core';
 import { RouterModule, Routes, UrlMatchResult, UrlSegment } from '@angular/router';
 import { authGuard } from './core/guards/auth-guard';
 
+// Matches /search or /saved and forwards the full path to SearchSavedModule.
 function searchSavedMatcher(url: UrlSegment[]): UrlMatchResult | null {
   if (url.length === 1 && (url[0].path === 'search' || url[0].path === 'saved')) {
     return { consumed: [] };

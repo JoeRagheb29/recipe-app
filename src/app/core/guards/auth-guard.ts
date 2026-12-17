@@ -3,6 +3,7 @@ import { CanActivateFn, Router } from '@angular/router';
 import { map, take } from 'rxjs';
 import { AuthService } from '../services/auth';
 
+// Route guard that allows access only to logged-in users, otherwise redirects to /auth/login.
 export const authGuard: CanActivateFn = (_route, state) => {
   const authService = inject(AuthService);
   const router = inject(Router);

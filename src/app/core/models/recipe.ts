@@ -1,12 +1,12 @@
 import { Timestamp } from '@angular/fire/firestore';
 
-export const CUISINES = ['Italian', 'Mediterranean', 'Mexican', 'American'] as const;
-export const UNITS = ['g', 'kg', 'ml', 'l', 'cup', 'tbsp', 'tsp', 'none'] as const;
-export const CATEGORIES = ['Produce', 'Meat & seafood', 'Pantry', 'Dairy'] as const;
+export type Cuisine = 'Italian' | 'Mediterranean' | 'Mexican' | 'American';
+export type Unit = 'g' | 'kg' | 'ml' | 'l' | 'cup' | 'tbsp' | 'tsp' | 'none';
+export type Category = 'Produce' | 'Meat & seafood' | 'Pantry' | 'Dairy';
 
-export type Cuisine = (typeof CUISINES)[number];
-export type Unit = (typeof UNITS)[number];
-export type Category = (typeof CATEGORIES)[number];
+export const CUISINES: Cuisine[] = ['Italian', 'Mediterranean', 'Mexican', 'American'];
+export const UNITS: Unit[] = ['g', 'kg', 'ml', 'l', 'cup', 'tbsp', 'tsp', 'none'];
+export const CATEGORIES: Category[] = ['Produce', 'Meat & seafood', 'Pantry', 'Dairy'];
 
 export interface Ingredient {
   name: string;

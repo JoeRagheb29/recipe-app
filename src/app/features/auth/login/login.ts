@@ -1,8 +1,7 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, Validators } from '@angular/forms';
+import { ChangeDetectorRef, Component, OnDestroy } from '@angular/core';
+import { FormBuilder, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { finalize } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth';
 
 @Component({
@@ -11,23 +10,34 @@ import { AuthService } from '../../../core/services/auth';
   styleUrl: './login.css',
   templateUrl: './login.html',
 })
-export class Login {
-  private readonly fb = inject(NonNullableFormBuilder);
-  private readonly authService = inject(AuthService);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
-  private readonly destroyRef = inject(DestroyRef);
+export class Login implements OnDestroy {
+  returnUrl: string | null;
+  loginForm;
 
-  readonly returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-
-  readonly loginForm = this.fb.group({
-    email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required]],
-  });
-
-  readonly isSubmitting = signal(false);
+  isSubmitting = false;
   hidePassword = true;
-  readonly errorMessage = signal('');
+  errorMessage = '';
+
+  private subscriptions = new Subscription();
+
+  constructor(
+    private fb: FormBuilder,
+    private authService: AuthService,
+    private router: Router,
+    private route: ActivatedRoute,
+    private cdr: ChangeDetectorRef
+  ) {
+    this.returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+
+    this.loginForm = this.fb.group({
+      email: ['', [Validators.required, Validators.email]],
+      password: ['', [Validators.required]],
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
+  }
 
   onSubmit(): void {
     if (this.loginForm.invalid) {
@@ -35,26 +45,24 @@ export class Login {
       return;
     }
 
-    this.isSubmitting.set(true);
-    this.errorMessage.set('');
+    this.isSubmitting = true;
+    this.errorMessage = '';
 
-    const { email, password } = this.loginForm.getRawValue();
+    const email = this.loginForm.value.email ?? '';
+    const password = this.loginForm.value.password ?? '';
 
-    this.authService
-      .login(email, password)
-      .pipe(
-        finalize(() => {
-          this.isSubmitting.set(false);
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe({
+    this.subscriptions.add(
+      this.authService.login(email, password).subscribe({
         next: () => {
-          void this.router.navigateByUrl(this.returnUrl || '/recipes');
+          this.isSubmitting = false;
+          this.router.navigateByUrl(this.returnUrl || '/recipes');
         },
         error: (err: Error) => {
-          this.errorMessage.set(err.message);
+          this.isSubmitting = false;
+          this.errorMessage = err.message;
+          this.cdr.markForCheck();
         },
-      });
+      })
+    );
   }
 }

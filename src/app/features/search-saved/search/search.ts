@@ -1,8 +1,7 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
-import { map, take } from 'rxjs';
+import { Subscription, take } from 'rxjs';
 import { Cuisine, Recipe } from '../../../core/models/recipe';
 import { RecipeService } from '../../../core/services/recipe';
 import {
@@ -16,52 +15,63 @@ import {
   templateUrl: './search.html',
   styleUrl: './search.css',
 })
-export class Search implements OnInit {
-  private readonly recipeService = inject(RecipeService);
-  private readonly dialog = inject(MatDialog);
-  private readonly destroyRef = inject(DestroyRef);
-
-  readonly filterForm = new FormGroup({
+export class Search implements OnInit, OnDestroy {
+  filterForm = new FormGroup({
     name: new FormControl('', { nonNullable: true }),
     cuisine: new FormControl<Cuisine | ''>('', { nonNullable: true }),
     ingredient: new FormControl('', { nonNullable: true }),
     maxCookingTime: new FormControl<number | null>(null, { validators: [Validators.min(1)] }),
   });
 
-  readonly filters = toSignal(
-    this.filterForm.valueChanges.pipe(map(() => this.filterForm.getRawValue())),
-    { initialValue: this.filterForm.getRawValue() }
-  );
+  recipes: Recipe[] = [];
+  isLoading = true;
+  loadError = '';
 
-  readonly hasActiveFilters = computed(() => {
-    const f = this.filters();
+  private subscriptions = new Subscription();
+
+  constructor(
+    private recipeService: RecipeService,
+    private dialog: MatDialog,
+    private cdr: ChangeDetectorRef
+  ) {}
+
+  get filters() {
+    return this.filterForm.getRawValue();
+  }
+
+  get hasActiveFilters(): boolean {
+    const f = this.filters;
     return Boolean(
       f.name.trim() ||
         f.cuisine ||
         f.ingredient.trim() ||
         (f.maxCookingTime !== null && f.maxCookingTime > 0)
     );
-  });
-
-  readonly recipes = signal<Recipe[]>([]);
-  readonly isLoading = signal(true);
-  readonly loadError = signal('');
+  }
 
   ngOnInit(): void {
-    this.recipeService
-      .getAll()
-      .pipe(take(1), takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (list) => {
-          this.recipes.set(list);
-          this.isLoading.set(false);
-          this.loadError.set('');
-        },
-        error: () => {
-          this.isLoading.set(false);
-          this.loadError.set('Unable to load recipes right now. Please try again shortly.');
-        },
-      });
+    this.subscriptions.add(
+      this.recipeService
+        .getAll()
+        .pipe(take(1))
+        .subscribe({
+          next: (list) => {
+            this.recipes = list;
+            this.isLoading = false;
+            this.loadError = '';
+            this.cdr.markForCheck();
+          },
+          error: () => {
+            this.isLoading = false;
+            this.loadError = 'Unable to load recipes right now. Please try again shortly.';
+            this.cdr.markForCheck();
+          },
+        })
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
   }
 
   openCuisineDialog(): void {
@@ -73,14 +83,14 @@ export class Search implements OnInit {
       }
     );
 
-    dialogRef
-      .afterClosed()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((chosen) => {
+    this.subscriptions.add(
+      dialogRef.afterClosed().subscribe((chosen) => {
         if (chosen) {
           this.filterForm.controls.cuisine.setValue(chosen);
+          this.cdr.markForCheck();
         }
-      });
+      })
+    );
   }
 
   clearCuisine(): void {

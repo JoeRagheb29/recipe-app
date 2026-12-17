@@ -1,8 +1,7 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
-import { catchError, distinctUntilChanged, map, of, switchMap, tap } from 'rxjs';
+import { Observable, Subscription, catchError, of } from 'rxjs';
 import { Recipe } from '../../../core/models/recipe';
 import { Review } from '../../../core/models/review';
 import { AuthService } from '../../../core/services/auth';
@@ -20,65 +19,50 @@ import {
   templateUrl: './recipe-details.html',
   styleUrl: './recipe-details.css',
 })
-export class RecipeDetails implements OnInit {
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
-  private readonly dialog = inject(MatDialog);
-  private readonly authService = inject(AuthService);
-  private readonly recipeService = inject(RecipeService);
-  private readonly interactionService = inject(InteractionService);
-  private readonly notificationService = inject(NotificationService);
-  private readonly destroyRef = inject(DestroyRef);
+export class RecipeDetails implements OnInit, OnDestroy {
+  isLoggedIn = false;
+  recipe: Recipe | undefined = undefined;
+  reviews$: Observable<Review[]> = of([]);
+  isLoading = true;
 
-  readonly isLoggedIn = toSignal(this.authService.isLoggedIn$, { initialValue: false });
-  readonly recipe = signal<Recipe | undefined>(undefined);
-  readonly reviews = signal<Review[]>([]);
-  readonly isLoading = signal(true);
+  private subscriptions = new Subscription();
+  private recipeSub?: Subscription;
+
+  constructor(
+    private route: ActivatedRoute,
+    private router: Router,
+    private dialog: MatDialog,
+    private authService: AuthService,
+    private recipeService: RecipeService,
+    private interactionService: InteractionService,
+    private notificationService: NotificationService,
+    private cdr: ChangeDetectorRef
+  ) {}
 
   ngOnInit(): void {
-    const id$ = this.route.paramMap.pipe(
-      map((params) => params.get('id')),
-      distinctUntilChanged()
+    this.subscriptions.add(
+      this.authService.isLoggedIn$.subscribe((loggedIn) => {
+        this.isLoggedIn = loggedIn;
+        this.cdr.markForCheck();
+      })
     );
 
-    id$
-      .pipe(
-        tap(() => {
-          this.isLoading.set(true);
-        }),
-        switchMap((id) => {
-          if (!id) {
-            return of(undefined);
-          }
-          return this.recipeService.watchById(id).pipe(catchError(() => of(undefined)));
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe((recipe) => {
-        this.recipe.set(recipe);
-        this.isLoading.set(false);
-      });
+    this.subscriptions.add(
+      this.route.paramMap.subscribe((params) => {
+        const id = params.get('id');
+        this.loadRecipe(id);
+      })
+    );
+  }
 
-    id$
-      .pipe(
-        switchMap((id) => {
-          if (!id) {
-            return of([] as Review[]);
-          }
-          return this.interactionService
-            .watchReviews(id)
-            .pipe(catchError(() => of([] as Review[])));
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe((reviews) => {
-        this.reviews.set(reviews);
-      });
+  ngOnDestroy(): void {
+    this.recipeSub?.unsubscribe();
+    this.subscriptions.unsubscribe();
   }
 
   openAddToPlanDialog(recipeId: string): void {
-    if (!this.isLoggedIn()) {
-      void this.router.navigate(['/auth/login'], {
+    if (!this.isLoggedIn) {
+      this.router.navigate(['/auth/login'], {
         queryParams: { returnUrl: this.router.url },
       });
       return;
@@ -93,13 +77,41 @@ export class RecipeDetails implements OnInit {
       }
     );
 
-    dialogRef
-      .afterClosed()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((added) => {
+    this.subscriptions.add(
+      dialogRef.afterClosed().subscribe((added) => {
         if (added) {
           this.notificationService.success('Added to your meal plan');
         }
-      });
+      })
+    );
+  }
+
+  private loadRecipe(id: string | null): void {
+    this.recipeSub?.unsubscribe();
+
+    if (!id) {
+      this.recipe = undefined;
+      this.reviews$ = of([]);
+      this.isLoading = false;
+      this.cdr.markForCheck();
+      return;
+    }
+
+    this.isLoading = true;
+    this.reviews$ = this.interactionService.watchReviews(id).pipe(catchError(() => of([])));
+    this.cdr.markForCheck();
+
+    this.recipeSub = this.recipeService.watchById(id).subscribe({
+      next: (recipe) => {
+        this.recipe = recipe;
+        this.isLoading = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.recipe = undefined;
+        this.isLoading = false;
+        this.cdr.markForCheck();
+      },
+    });
   }
 }

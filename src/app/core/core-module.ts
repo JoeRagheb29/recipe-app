@@ -22,6 +22,7 @@ import { SuccessSnackbar } from './components/success-snackbar/success-snackbar'
   exports: [Navbar, Footer],
 })
 export class CoreModule {
+  // Ensure CoreModule is only imported once (in AppModule).
   constructor(@Optional() @SkipSelf() parentModule?: CoreModule) {
     if (parentModule) {
       throw new Error('CoreModule is already loaded. Import it in AppModule only.');

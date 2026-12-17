@@ -1,7 +1,6 @@
-import { Component, DestroyRef, inject } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
-import { Observable, filter, map, startWith } from 'rxjs';
+import { Observable, Subscription } from 'rxjs';
 import { User } from '../../models/user';
 import { AuthService } from '../../services/auth';
 
@@ -11,21 +10,36 @@ import { AuthService } from '../../services/auth';
   styleUrl: './navbar.css',
   templateUrl: './navbar.html',
 })
-export class Navbar {
-  private readonly authService = inject(AuthService);
-  private readonly router = inject(Router);
-  private readonly destroyRef = inject(DestroyRef);
+export class Navbar implements OnInit, OnDestroy {
+  currentUser$: Observable<User | null>;
+  isRecipesActive = false;
 
-  readonly currentUser$: Observable<User | null> = this.authService.currentUser$;
+  private subscriptions = new Subscription();
 
-  readonly isRecipesActive = toSignal(
-    this.router.events.pipe(
-      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
-      map((event) => this.checkRecipesRoute(event.urlAfterRedirects)),
-      startWith(this.checkRecipesRoute(this.router.url))
-    ),
-    { initialValue: this.checkRecipesRoute(this.router.url) }
-  );
+  constructor(
+    private authService: AuthService,
+    private router: Router,
+    private cdr: ChangeDetectorRef
+  ) {
+    this.currentUser$ = this.authService.currentUser$;
+  }
+
+  ngOnInit(): void {
+    this.isRecipesActive = this.checkRecipesRoute(this.router.url);
+
+    this.subscriptions.add(
+      this.router.events.subscribe((event) => {
+        if (event instanceof NavigationEnd) {
+          this.isRecipesActive = this.checkRecipesRoute(event.urlAfterRedirects);
+          this.cdr.markForCheck();
+        }
+      })
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
+  }
 
   getInitials(displayName: string | null | undefined): string {
     const trimmed = displayName?.trim() ?? '';
@@ -42,14 +56,13 @@ export class Navbar {
   }
 
   onLogout(): void {
-    this.authService
-      .logout()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
+    this.subscriptions.add(
+      this.authService.logout().subscribe({
         next: () => {
-          void this.router.navigate(['/auth/login']);
+          this.router.navigate(['/auth/login']);
         },
-      });
+      })
+    );
   }
 
   private checkRecipesRoute(url: string): boolean {

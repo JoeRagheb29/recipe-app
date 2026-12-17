@@ -6,7 +6,7 @@
 </div>
 
 <mat-dialog-content class="!pt-4">
-  @if (isLoading()) {
+  @if (isLoading) {
     <div class="flex items-center justify-center py-8">
       <mat-spinner diameter="32" />
     </div>
@@ -20,18 +20,21 @@
 
           <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
             @for (day of mealDays; track day.value) {
-              @let taken = isSlotTaken(day.value, meal.value);
-              @let selected = isSlotSelected(day.value, meal.value);
               <button
                 type="button"
-                [disabled]="taken || isSaving()"
+                [disabled]="isSlotTaken(day.value, meal.value) || isSaving"
                 (click)="selectSlot(day.value, meal.value)"
-                [attr.aria-label]="day.label + ' ' + meal.label + (taken ? ' (taken)' : '')"
-                [attr.aria-pressed]="selected"
+                [attr.aria-label]="
+                  day.label +
+                  ' ' +
+                  meal.label +
+                  (isSlotTaken(day.value, meal.value) ? ' (taken)' : '')
+                "
+                [attr.aria-pressed]="isSlotSelected(day.value, meal.value)"
                 [class]="
-                  taken
+                  isSlotTaken(day.value, meal.value)
                     ? 'w-10 h-10 rounded-full text-xs font-medium border border-simmer-border bg-simmer-footer text-simmer-body/40 cursor-not-allowed line-through'
-                    : selected
+                    : isSlotSelected(day.value, meal.value)
                       ? 'w-10 h-10 rounded-full text-xs font-semibold border border-simmer-primary bg-simmer-primary text-white cursor-pointer'
                       : 'w-10 h-10 rounded-full text-xs font-medium border border-simmer-border bg-white text-simmer-heading hover:bg-simmer-peach hover:border-simmer-primary/40 cursor-pointer transition-colors'
                 "
@@ -45,24 +48,24 @@
     </div>
   }
 
-  @if (errorMessage()) {
+  @if (errorMessage) {
     <p role="alert" class="mt-4 mb-0 text-xs font-medium text-red-700">
-      {{ errorMessage() }}
+      {{ errorMessage }}
     </p>
   }
 </mat-dialog-content>
 
 <mat-dialog-actions align="end" class="!px-6 !pb-5 !pt-3 gap-2">
-  <button mat-button type="button" [disabled]="isSaving()" [mat-dialog-close]="false">
+  <button mat-button type="button" [disabled]="isSaving" [mat-dialog-close]="false">
     Cancel
   </button>
   <button
     mat-flat-button
     color="primary"
     type="button"
-    [disabled]="!selectedSlot() || isSaving() || isLoading()"
+    [disabled]="!selectedSlot || isSaving || isLoading"
     (click)="onConfirm()"
   >
-    {{ isSaving() ? 'Adding...' : 'Add to plan' }}
+    {{ isSaving ? 'Adding...' : 'Add to plan' }}
   </button>
 </mat-dialog-actions>

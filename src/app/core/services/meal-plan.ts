@@ -1,6 +1,5 @@
-import { EnvironmentInjector, Service, inject, runInInjectionContext } from '@angular/core';
+import { EnvironmentInjector, Injectable, runInInjectionContext } from '@angular/core';
 import {
-  FieldValue,
   Firestore,
   collection,
   collectionData,
@@ -9,15 +8,17 @@ import {
   serverTimestamp,
   setDoc,
 } from '@angular/fire/firestore';
-import { Observable, from, map, of, switchMap, take, throwError } from 'rxjs';
+import { Observable, firstValueFrom, from, map, of, switchMap } from 'rxjs';
 import { MealDay, MealPlanEntry, MealType } from '../models/meal-plan';
 import { AuthService } from './auth';
 
-@Service()
+@Injectable({ providedIn: 'root' })
 export class MealPlanService {
-  private readonly firestore = inject(Firestore);
-  private readonly authService = inject(AuthService);
-  private readonly injector = inject(EnvironmentInjector);
+  constructor(
+    private firestore: Firestore,
+    private authService: AuthService,
+    private injector: EnvironmentInjector
+  ) {}
 
   /** Returns the ISO date (YYYY-MM-DD) of Monday of the current week in local time. */
   getCurrentWeekStart(): string {
@@ -44,7 +45,7 @@ export class MealPlanService {
           return of([]);
         }
 
-        return runInInjectionContext(this.injector, () => {
+        return this.runInContext(() => {
           const mealPlanRef = collection(this.firestore, 'users', user.uid, 'mealPlan');
           return (collectionData(mealPlanRef, { idField: 'id' }) as Observable<MealPlanEntry[]>).pipe(
             map((entries) => {
@@ -57,52 +58,48 @@ export class MealPlanService {
     );
   }
 
-  /** Assigns a recipe to the given day/meal slot for the current week, overwriting any prior entry. */
+  /** Assigns a recipe to the given day/meal slot for the current week. */
   setSlot(day: MealDay, meal: MealType, recipeId: string): Observable<void> {
-    return this.authService.currentUser$.pipe(
-      take(1),
-      switchMap((user) => {
-        if (!user) {
-          return throwError(() => new Error('You must be logged in to update your meal plan.'));
-        }
-
-        const slotId = `${day}_${meal}`;
-        const payload: Omit<MealPlanEntry, 'id' | 'addedAt'> & { addedAt: FieldValue } = {
-          day,
-          meal,
-          recipeId,
-          weekStart: this.getCurrentWeekStart(),
-          addedAt: serverTimestamp(),
-        };
-
-        return from(
-          runInInjectionContext(this.injector, () => {
-            const slotRef = doc(this.firestore, 'users', user.uid, 'mealPlan', slotId);
-            return setDoc(slotRef, payload);
-          })
-        );
-      })
-    );
+    return from(this.saveSlot(day, meal, recipeId));
   }
 
   /** Removes the meal plan entry for the given day and meal slot. */
   removeSlot(day: MealDay, meal: MealType): Observable<void> {
-    return this.authService.currentUser$.pipe(
-      take(1),
-      switchMap((user) => {
-        if (!user) {
-          return throwError(() => new Error('You must be logged in to update your meal plan.'));
-        }
+    return from(this.deleteSlot(day, meal));
+  }
 
-        const slotId = `${day}_${meal}`;
-        return from(
-          runInInjectionContext(this.injector, () => {
-            const slotRef = doc(this.firestore, 'users', user.uid, 'mealPlan', slotId);
-            return deleteDoc(slotRef);
-          })
-        );
-      })
-    );
+  private async saveSlot(day: MealDay, meal: MealType, recipeId: string): Promise<void> {
+    const user = await firstValueFrom(this.authService.currentUser$);
+    if (!user) {
+      throw new Error('You must be logged in to update your meal plan.');
+    }
+
+    const slotId = `${day}_${meal}`;
+    const payload = {
+      day,
+      meal,
+      recipeId,
+      weekStart: this.getCurrentWeekStart(),
+      addedAt: serverTimestamp(),
+    };
+
+    await this.runInContext(() => {
+      const slotRef = doc(this.firestore, 'users', user.uid, 'mealPlan', slotId);
+      return setDoc(slotRef, payload);
+    });
+  }
+
+  private async deleteSlot(day: MealDay, meal: MealType): Promise<void> {
+    const user = await firstValueFrom(this.authService.currentUser$);
+    if (!user) {
+      throw new Error('You must be logged in to update your meal plan.');
+    }
+
+    const slotId = `${day}_${meal}`;
+    await this.runInContext(() => {
+      const slotRef = doc(this.firestore, 'users', user.uid, 'mealPlan', slotId);
+      return deleteDoc(slotRef);
+    });
   }
 
   private getCurrentWeekMonday(): Date {
@@ -110,5 +107,9 @@ export class MealPlanService {
     const dayOfWeek = now.getDay();
     const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
     return new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
+  }
+
+  private runInContext<T>(fn: () => T): T {
+    return runInInjectionContext(this.injector, fn);
   }
 }

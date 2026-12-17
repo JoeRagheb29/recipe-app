@@ -1,18 +1,7 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
-import {
-  catchError,
-  combineLatest,
-  distinctUntilChanged,
-  filter,
-  finalize,
-  map,
-  of,
-  switchMap,
-  tap,
-} from 'rxjs';
+import { Subscription } from 'rxjs';
 import { Recipe } from '../../../core/models/recipe';
 import { User } from '../../../core/models/user';
 import { AuthService } from '../../../core/services/auth';
@@ -30,100 +19,76 @@ import {
   styleUrl: './profile.css',
   templateUrl: './profile.html',
 })
-export class Profile implements OnInit {
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
-  private readonly dialog = inject(MatDialog);
-  private readonly authService = inject(AuthService);
-  private readonly profileService = inject(ProfileService);
-  private readonly recipeService = inject(RecipeService);
-  private readonly notificationService = inject(NotificationService);
-  private readonly destroyRef = inject(DestroyRef);
+export class Profile implements OnInit, OnDestroy {
+  profile: User | undefined = undefined;
+  recipes: Recipe[] = [];
+  followerCount = 0;
+  isLoading = true;
+  loadError = '';
+  deleteError = '';
+  deletingRecipeId: string | null = null;
 
-  private readonly currentUser = toSignal(this.authService.currentUser$, { initialValue: null });
-  readonly profile = signal<User | undefined>(undefined);
-  readonly recipes = signal<Recipe[]>([]);
-  readonly followerCount = signal(0);
-  readonly isLoading = signal(true);
-  readonly loadError = signal('');
-  readonly deleteError = signal('');
-  readonly deletingRecipeId = signal<string | null>(null);
-  readonly isOwnProfile = computed(
-    () => this.profile()?.uid === this.currentUser()?.uid && this.profile() !== undefined
-  );
-  readonly profileNotFound = computed(
-    () => !this.isLoading() && !this.loadError() && this.profile() === undefined
-  );
+  private currentUser: User | null = null;
+  private activeUserId = '';
+  private loadedProfileDoc: User | undefined = undefined;
+  private profileLoaded = false;
+  private recipesLoaded = false;
+  private followersLoaded = false;
+
+  private subscriptions = new Subscription();
+  private profileSubs?: Subscription;
+
+  constructor(
+    private route: ActivatedRoute,
+    private router: Router,
+    private dialog: MatDialog,
+    private authService: AuthService,
+    private profileService: ProfileService,
+    private recipeService: RecipeService,
+    private notificationService: NotificationService,
+    private cdr: ChangeDetectorRef
+  ) {}
+
+  get isOwnProfile(): boolean {
+    return this.profile !== undefined && this.profile.uid === this.currentUser?.uid;
+  }
 
   ngOnInit(): void {
-    this.route.paramMap
-      .pipe(
-        map((params) => params.get('id')),
-        filter((id): id is string => id !== null && id.trim().length > 0),
-        distinctUntilChanged(),
-        tap(() => {
-          this.isLoading.set(true);
-          this.loadError.set('');
-          this.deleteError.set('');
-          this.profile.set(undefined);
-          this.recipes.set([]);
-          this.followerCount.set(0);
-        }),
-        switchMap((userId) =>
-          combineLatest([
-            this.profileService.watchUser(userId),
-            this.recipeService.getByAuthor(userId),
-            this.profileService.watchFollowerCount(userId),
-            this.authService.currentUser$,
-          ]).pipe(
-            map(([profile, recipes, followers, currentUser]) => {
-              const resolvedProfile =
-                profile ?? (currentUser && currentUser.uid === userId ? currentUser : undefined);
+    this.subscriptions.add(
+      this.authService.currentUser$.subscribe((user) => {
+        this.currentUser = user;
+        this.updateResolvedProfile();
+      })
+    );
 
-              return {
-                profile: resolvedProfile,
-                recipes: [...recipes].sort(
-                  (left, right) =>
-                    (right.createdAt?.toMillis?.() ?? 0) - (left.createdAt?.toMillis?.() ?? 0)
-                ),
-                followers,
-                loadError: '',
-              };
-            }),
-            catchError((error: unknown) => {
-              console.error('profile load failed', error);
-              return of({
-                profile: undefined,
-                recipes: [] as Recipe[],
-                followers: 0,
-                loadError: 'Unable to load this profile right now. Please try again shortly.',
-              });
-            })
-          )
-        ),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe(({ profile, recipes, followers, loadError }) => {
-        this.profile.set(profile);
-        this.recipes.set(recipes);
-        this.followerCount.set(followers);
-        this.loadError.set(loadError);
-        this.isLoading.set(false);
-      });
+    this.subscriptions.add(
+      this.route.paramMap.subscribe((params) => {
+        const userId = params.get('id')?.trim();
+        if (userId) {
+          this.loadProfile(userId);
+        }
+      })
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.profileSubs?.unsubscribe();
+    this.subscriptions.unsubscribe();
   }
 
   editRecipe(recipeId?: string): void {
     if (!recipeId) {
       return;
     }
-    void this.router.navigate(['/recipes/manage', recipeId, 'edit']);
+    this.router.navigate(['/recipes/manage', recipeId, 'edit']);
   }
 
   deleteRecipe(recipe: Recipe): void {
-    if (!recipe.id || this.deletingRecipeId()) {
+    if (!recipe.id || this.deletingRecipeId) {
       return;
     }
 
+    const recipeId = recipe.id;
     const dialogRef = this.dialog.open<ConfirmDialog, ConfirmDialogData, boolean>(ConfirmDialog, {
       width: '420px',
       data: {
@@ -134,24 +99,112 @@ export class Profile implements OnInit {
       },
     });
 
-    dialogRef
-      .afterClosed()
-      .pipe(
-        filter((confirmed): confirmed is true => confirmed === true),
-        tap(() => {
-          this.deletingRecipeId.set(recipe.id ?? null);
-          this.deleteError.set('');
-        }),
-        switchMap(() => this.recipeService.delete(recipe.id!)),
-        finalize(() => this.deletingRecipeId.set(null)),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe({
-        next: () => this.notificationService.success(`${recipe.title} was deleted`),
-        error: (error: unknown) => {
-          console.error('profile recipe delete failed', error);
-          this.deleteError.set('Could not delete this recipe. Please try again.');
+    this.subscriptions.add(
+      dialogRef.afterClosed().subscribe((confirmed) => {
+        if (!confirmed) {
+          return;
+        }
+
+        this.deletingRecipeId = recipeId;
+        this.deleteError = '';
+        this.cdr.markForCheck();
+
+        this.subscriptions.add(
+          this.recipeService.delete(recipeId).subscribe({
+            next: () => {
+              this.deletingRecipeId = null;
+              this.notificationService.success(`${recipe.title} was deleted`);
+              this.cdr.markForCheck();
+            },
+            error: (error) => {
+              console.error('profile recipe delete failed', error);
+              this.deletingRecipeId = null;
+              this.deleteError = 'Could not delete this recipe. Please try again.';
+              this.cdr.markForCheck();
+            },
+          })
+        );
+      })
+    );
+  }
+
+  private loadProfile(userId: string): void {
+    this.profileSubs?.unsubscribe();
+    this.profileSubs = new Subscription();
+
+    this.activeUserId = userId;
+    this.isLoading = true;
+    this.loadError = '';
+    this.deleteError = '';
+    this.loadedProfileDoc = undefined;
+    this.profile = undefined;
+    this.recipes = [];
+    this.followerCount = 0;
+    this.profileLoaded = false;
+    this.recipesLoaded = false;
+    this.followersLoaded = false;
+    this.cdr.markForCheck();
+
+    const handleError = (error: unknown) => {
+      console.error('profile load failed', error);
+      this.profile = undefined;
+      this.recipes = [];
+      this.followerCount = 0;
+      this.loadError = 'Unable to load this profile right now. Please try again shortly.';
+      this.isLoading = false;
+      this.cdr.markForCheck();
+    };
+
+    this.profileSubs.add(
+      this.profileService.watchUser(userId).subscribe({
+        next: (userDoc) => {
+          this.loadedProfileDoc = userDoc;
+          this.profileLoaded = true;
+          this.updateResolvedProfile();
         },
-      });
+        error: handleError,
+      })
+    );
+
+    this.profileSubs.add(
+      this.recipeService.getByAuthor(userId).subscribe({
+        next: (recipes) => {
+          this.recipes = [...recipes].sort(
+            (left, right) =>
+              (right.createdAt?.toMillis?.() ?? 0) - (left.createdAt?.toMillis?.() ?? 0)
+          );
+          this.recipesLoaded = true;
+          this.finishLoadingIfReady();
+        },
+        error: handleError,
+      })
+    );
+
+    this.profileSubs.add(
+      this.profileService.watchFollowerCount(userId).subscribe({
+        next: (count) => {
+          this.followerCount = count;
+          this.followersLoaded = true;
+          this.finishLoadingIfReady();
+        },
+        error: handleError,
+      })
+    );
+  }
+
+  private updateResolvedProfile(): void {
+    this.profile =
+      this.loadedProfileDoc ??
+      (this.currentUser && this.currentUser.uid === this.activeUserId
+        ? this.currentUser
+        : undefined);
+    this.finishLoadingIfReady();
+  }
+
+  private finishLoadingIfReady(): void {
+    if (this.profileLoaded && this.recipesLoaded && this.followersLoaded) {
+      this.isLoading = false;
+    }
+    this.cdr.markForCheck();
   }
 }

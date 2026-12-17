@@ -1,10 +1,10 @@
-@if (reviews().length === 0) {
+@if (reviews.length === 0) {
   <p class="m-0 py-3 text-sm text-simmer-body">
     No reviews yet. Be the first to rate this recipe.
   </p>
 } @else {
   <div class="divide-y divide-simmer-border">
-    @for (review of reviews(); track review.userId) {
+    @for (review of reviews; track review.userId) {
       <div class="py-4 first:pt-1 last:pb-1 flex items-start gap-3">
         <app-user-avatar
           [name]="review.userName"

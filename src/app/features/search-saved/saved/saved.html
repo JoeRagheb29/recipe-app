@@ -9,19 +9,19 @@
     </p>
   </header>
 
-  @if (isLoading()) {
+  @if (isLoading) {
     <div class="flex flex-col items-center justify-center py-16 gap-3">
       <mat-spinner diameter="40" />
       <p class="m-0 text-sm text-simmer-body">Loading saved recipes...</p>
     </div>
-  } @else if (loadError()) {
+  } @else if (loadError) {
     <div
       role="alert"
       class="rounded-3xl bg-simmer-peach px-6 py-5 text-sm font-medium text-simmer-eyebrow border border-simmer-border"
     >
-      {{ loadError() }}
+      {{ loadError }}
     </div>
-  } @else if (savedRecipes().length === 0) {
+  } @else if (savedRecipes.length === 0) {
     <div class="bg-white rounded-3xl border border-simmer-border px-6 py-14 text-center">
       <div
         class="mx-auto mb-4 w-12 h-12 rounded-full bg-simmer-peach text-simmer-eyebrow flex items-center justify-center"
@@ -36,11 +36,11 @@
     </div>
   } @else {
     <p class="m-0 text-sm font-medium text-simmer-body">
-      {{ savedRecipes().length }} {{ savedRecipes().length === 1 ? 'saved recipe' : 'saved recipes' }}
+      {{ savedRecipes.length }} {{ savedRecipes.length === 1 ? 'saved recipe' : 'saved recipes' }}
     </p>
 
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      @for (recipe of savedRecipes(); track recipe.id ?? recipe.title) {
+      @for (recipe of savedRecipes; track recipe.id ?? recipe.title) {
         <app-recipe-card [recipe]="recipe" />
       }
     </div>

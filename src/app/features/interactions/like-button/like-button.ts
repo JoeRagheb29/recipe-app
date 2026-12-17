@@ -1,7 +1,14 @@
-import { Component, DestroyRef, inject, input, signal } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import {
+  ChangeDetectorRef,
+  Component,
+  Input,
+  OnChanges,
+  OnDestroy,
+  OnInit,
+  SimpleChanges,
+} from '@angular/core';
 import { Router } from '@angular/router';
-import { finalize, switchMap } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth';
 import { InteractionService } from '../../../core/services/interaction';
 
@@ -11,43 +18,84 @@ import { InteractionService } from '../../../core/services/interaction';
   templateUrl: './like-button.html',
   styleUrl: './like-button.css',
 })
-export class LikeButton {
-  private readonly authService = inject(AuthService);
-  private readonly interactionService = inject(InteractionService);
-  private readonly router = inject(Router);
-  private readonly destroyRef = inject(DestroyRef);
+export class LikeButton implements OnInit, OnChanges, OnDestroy {
+  @Input() recipeId = '';
+  @Input() likesCount = 0;
 
-  readonly recipeId = input.required<string>();
-  readonly likesCount = input<number>(0);
+  isLoggedIn = false;
+  isLiked = false;
+  isToggling = false;
 
-  readonly isLoggedIn = toSignal(this.authService.isLoggedIn$, { initialValue: false });
-  readonly isLiked = toSignal(
-    toObservable(this.recipeId).pipe(switchMap((id) => this.interactionService.isLiked(id))),
-    { initialValue: false }
-  );
-  readonly isToggling = signal(false);
+  private subscriptions = new Subscription();
+  private likeSub?: Subscription;
+
+  constructor(
+    private authService: AuthService,
+    private interactionService: InteractionService,
+    private router: Router,
+    private cdr: ChangeDetectorRef
+  ) {}
+
+  ngOnInit(): void {
+    this.subscriptions.add(
+      this.authService.isLoggedIn$.subscribe((loggedIn) => {
+        this.isLoggedIn = loggedIn;
+        this.cdr.markForCheck();
+      })
+    );
+
+    this.watchLikeState();
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['recipeId'] && !changes['recipeId'].firstChange) {
+      this.watchLikeState();
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.likeSub?.unsubscribe();
+    this.subscriptions.unsubscribe();
+  }
 
   onToggleLike(): void {
-    if (!this.isLoggedIn()) {
-      void this.router.navigate(['/auth/login'], {
+    if (!this.isLoggedIn) {
+      this.router.navigate(['/auth/login'], {
         queryParams: { returnUrl: this.router.url },
       });
       return;
     }
 
-    if (this.isToggling()) {
+    if (this.isToggling) {
       return;
     }
 
-    this.isToggling.set(true);
-    this.interactionService
-      .toggleLike(this.recipeId())
-      .pipe(
-        finalize(() => {
-          this.isToggling.set(false);
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe();
+    this.isToggling = true;
+    this.subscriptions.add(
+      this.interactionService.toggleLike(this.recipeId).subscribe({
+        next: () => {
+          this.isToggling = false;
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.isToggling = false;
+          this.cdr.markForCheck();
+        },
+      })
+    );
+  }
+
+  private watchLikeState(): void {
+    this.likeSub?.unsubscribe();
+    this.isLiked = false;
+
+    if (!this.recipeId) {
+      return;
+    }
+
+    this.likeSub = this.interactionService.isLiked(this.recipeId).subscribe((liked) => {
+      this.isLiked = liked;
+      this.cdr.markForCheck();
+    });
   }
 }

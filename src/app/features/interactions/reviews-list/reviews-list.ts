@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, Input } from '@angular/core';
 import { Review } from '../../../core/models/review';
 
 @Component({
@@ -8,5 +8,5 @@ import { Review } from '../../../core/models/review';
   styleUrl: './reviews-list.css',
 })
 export class ReviewsList {
-  readonly reviews = input<Review[]>([]);
+  @Input() reviews: Review[] = [];
 }

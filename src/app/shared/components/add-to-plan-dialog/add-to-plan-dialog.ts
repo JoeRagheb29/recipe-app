@@ -1,7 +1,6 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectorRef, Component, Inject, OnDestroy, OnInit } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { finalize } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { MEAL_DAYS, MEAL_TYPES, MealDay, MealType } from '../../../core/models/meal-plan';
 import { MealPlanService } from '../../../core/services/meal-plan';
 
@@ -15,83 +14,96 @@ export interface AddToPlanDialogData {
   templateUrl: './add-to-plan-dialog.html',
   styleUrl: './add-to-plan-dialog.css',
 })
-export class AddToPlanDialog implements OnInit {
-  readonly dialogRef = inject<MatDialogRef<AddToPlanDialog, boolean>>(MatDialogRef);
-  readonly data = inject<AddToPlanDialogData>(MAT_DIALOG_DATA);
-  private readonly mealPlanService = inject(MealPlanService);
-  private readonly destroyRef = inject(DestroyRef);
+export class AddToPlanDialog implements OnInit, OnDestroy {
+  mealDays = MEAL_DAYS;
+  mealTypes = MEAL_TYPES;
+  weekRange: string;
 
-  readonly mealDays = MEAL_DAYS;
-  readonly mealTypes = MEAL_TYPES;
-  readonly weekRange = this.mealPlanService.getWeekRangeLabel();
+  takenSlotKeys: string[] = [];
+  selectedSlot: { day: MealDay; meal: MealType } | null = null;
+  isLoading = true;
+  isSaving = false;
+  errorMessage = '';
 
-  readonly takenSlotKeys = signal<Set<string>>(new Set());
-  readonly selectedSlot = signal<{ day: MealDay; meal: MealType } | null>(null);
-  readonly isLoading = signal(true);
-  readonly isSaving = signal(false);
-  readonly errorMessage = signal('');
+  private subscriptions = new Subscription();
+
+  constructor(
+    public dialogRef: MatDialogRef<AddToPlanDialog, boolean>,
+    @Inject(MAT_DIALOG_DATA) public data: AddToPlanDialogData,
+    private mealPlanService: MealPlanService,
+    private cdr: ChangeDetectorRef
+  ) {
+    this.weekRange = this.mealPlanService.getWeekRangeLabel();
+  }
 
   ngOnInit(): void {
-    this.mealPlanService
-      .watchCurrentWeek()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
+    this.subscriptions.add(
+      this.mealPlanService.watchCurrentWeek().subscribe({
         next: (entries) => {
-          const taken = new Set(entries.map((entry) => `${entry.day}_${entry.meal}`));
-          this.takenSlotKeys.set(taken);
-          const current = this.selectedSlot();
-          if (current && taken.has(`${current.day}_${current.meal}`)) {
-            this.selectedSlot.set(null);
+          this.takenSlotKeys = entries.map((entry) => `${entry.day}_${entry.meal}`);
+          if (
+            this.selectedSlot &&
+            this.isSlotTaken(this.selectedSlot.day, this.selectedSlot.meal)
+          ) {
+            this.selectedSlot = null;
           }
-          this.isLoading.set(false);
+          this.isLoading = false;
+          this.cdr.markForCheck();
         },
         error: () => {
-          this.isLoading.set(false);
-          this.errorMessage.set('Unable to load your current week plan.');
+          this.isLoading = false;
+          this.errorMessage = 'Unable to load your current week plan.';
+          this.cdr.markForCheck();
         },
-      });
+      })
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
   }
 
   isSlotTaken(day: MealDay, meal: MealType): boolean {
-    return this.takenSlotKeys().has(`${day}_${meal}`);
+    return this.takenSlotKeys.includes(`${day}_${meal}`);
   }
 
   isSlotSelected(day: MealDay, meal: MealType): boolean {
-    const selected = this.selectedSlot();
-    return selected !== null && selected.day === day && selected.meal === meal;
+    return (
+      this.selectedSlot !== null &&
+      this.selectedSlot.day === day &&
+      this.selectedSlot.meal === meal
+    );
   }
 
   selectSlot(day: MealDay, meal: MealType): void {
-    if (this.isSlotTaken(day, meal) || this.isSaving() || this.isLoading()) {
+    if (this.isSlotTaken(day, meal) || this.isSaving || this.isLoading) {
       return;
     }
-    this.selectedSlot.set({ day, meal });
+    this.selectedSlot = { day, meal };
   }
 
   onConfirm(): void {
-    const selected = this.selectedSlot();
-    if (!selected || this.isSaving()) {
+    if (!this.selectedSlot || this.isSaving) {
       return;
     }
 
-    this.isSaving.set(true);
-    this.errorMessage.set('');
+    this.isSaving = true;
+    this.errorMessage = '';
 
-    this.mealPlanService
-      .setSlot(selected.day, selected.meal, this.data.recipeId)
-      .pipe(
-        finalize(() => {
-          this.isSaving.set(false);
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe({
-        next: () => {
-          this.dialogRef.close(true);
-        },
-        error: () => {
-          this.errorMessage.set('Could not add this recipe to your meal plan. Please try again.');
-        },
-      });
+    this.subscriptions.add(
+      this.mealPlanService
+        .setSlot(this.selectedSlot.day, this.selectedSlot.meal, this.data.recipeId)
+        .subscribe({
+          next: () => {
+            this.isSaving = false;
+            this.dialogRef.close(true);
+          },
+          error: () => {
+            this.isSaving = false;
+            this.errorMessage = 'Could not add this recipe to your meal plan. Please try again.';
+            this.cdr.markForCheck();
+          },
+        })
+    );
   }
 }

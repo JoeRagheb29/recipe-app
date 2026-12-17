@@ -1,17 +1,16 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectorRef, Component, OnDestroy } from '@angular/core';
 import {
   AbstractControl,
+  FormBuilder,
   FormGroupDirective,
   NgForm,
-  NonNullableFormBuilder,
   ValidationErrors,
   ValidatorFn,
   Validators,
 } from '@angular/forms';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { finalize } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth';
 
 const passwordsMatchValidator: ValidatorFn = (
@@ -27,6 +26,7 @@ const passwordsMatchValidator: ValidatorFn = (
   return password === confirmPassword ? null : { passwordMismatch: true };
 };
 
+// Tells Angular Material to show the form-level passwordMismatch error on Confirm Password.
 class ConfirmPasswordErrorStateMatcher implements ErrorStateMatcher {
   isErrorState(
     control: AbstractControl | null,
@@ -47,30 +47,41 @@ class ConfirmPasswordErrorStateMatcher implements ErrorStateMatcher {
   styleUrl: './register.css',
   templateUrl: './register.html',
 })
-export class Register {
-  private readonly fb = inject(NonNullableFormBuilder);
-  private readonly authService = inject(AuthService);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
-  private readonly destroyRef = inject(DestroyRef);
+export class Register implements OnDestroy {
+  returnUrl: string | null;
+  confirmErrorMatcher = new ConfirmPasswordErrorStateMatcher();
+  registerForm;
 
-  readonly returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-  readonly confirmErrorMatcher = new ConfirmPasswordErrorStateMatcher();
-
-  readonly registerForm = this.fb.group(
-    {
-      displayName: ['', [Validators.required]],
-      email: ['', [Validators.required, Validators.email]],
-      password: ['', [Validators.required, Validators.minLength(8)]],
-      confirmPassword: ['', [Validators.required]],
-    },
-    { validators: passwordsMatchValidator }
-  );
-
-  readonly isSubmitting = signal(false);
+  isSubmitting = false;
   hidePassword = true;
   hideConfirmPassword = true;
-  readonly errorMessage = signal('');
+  errorMessage = '';
+
+  private subscriptions = new Subscription();
+
+  constructor(
+    private fb: FormBuilder,
+    private authService: AuthService,
+    private router: Router,
+    private route: ActivatedRoute,
+    private cdr: ChangeDetectorRef
+  ) {
+    this.returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+
+    this.registerForm = this.fb.group(
+      {
+        displayName: ['', [Validators.required]],
+        email: ['', [Validators.required, Validators.email]],
+        password: ['', [Validators.required, Validators.minLength(8)]],
+        confirmPassword: ['', [Validators.required]],
+      },
+      { validators: passwordsMatchValidator }
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
+  }
 
   onSubmit(): void {
     if (this.registerForm.invalid) {
@@ -78,26 +89,25 @@ export class Register {
       return;
     }
 
-    this.isSubmitting.set(true);
-    this.errorMessage.set('');
+    this.isSubmitting = true;
+    this.errorMessage = '';
 
-    const { displayName, email, password } = this.registerForm.getRawValue();
+    const displayName = this.registerForm.value.displayName ?? '';
+    const email = this.registerForm.value.email ?? '';
+    const password = this.registerForm.value.password ?? '';
 
-    this.authService
-      .register(email, password, displayName)
-      .pipe(
-        finalize(() => {
-          this.isSubmitting.set(false);
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe({
+    this.subscriptions.add(
+      this.authService.register(email, password, displayName).subscribe({
         next: () => {
-          void this.router.navigateByUrl(this.returnUrl || '/recipes');
+          this.isSubmitting = false;
+          this.router.navigateByUrl(this.returnUrl || '/recipes');
         },
         error: (err: Error) => {
-          this.errorMessage.set(err.message);
+          this.isSubmitting = false;
+          this.errorMessage = err.message;
+          this.cdr.markForCheck();
         },
-      });
+      })
+    );
   }
 }

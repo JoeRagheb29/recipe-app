@@ -1,9 +1,8 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ChangeDetectorRef, Component, Inject, OnDestroy, OnInit } from '@angular/core';
 import { FormControl } from '@angular/forms';
 import { MatChipListboxChange } from '@angular/material/chips';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
-import { combineLatest, finalize, take } from 'rxjs';
+import { Subscription, take } from 'rxjs';
 import { MealDay, MealType } from '../../../core/models/meal-plan';
 import { Recipe } from '../../../core/models/recipe';
 import { InteractionService } from '../../../core/services/interaction';
@@ -25,97 +24,129 @@ type RecipeSource = 'saved' | 'feed';
   templateUrl: './pick-recipe-dialog.html',
   styleUrl: './pick-recipe-dialog.css',
 })
-export class PickRecipeDialog implements OnInit {
-  readonly dialogRef = inject<MatDialogRef<PickRecipeDialog, boolean>>(MatDialogRef);
-  readonly data = inject<PickRecipeDialogData>(MAT_DIALOG_DATA);
-  private readonly recipeService = inject(RecipeService);
-  private readonly interactionService = inject(InteractionService);
-  private readonly mealPlanService = inject(MealPlanService);
-  private readonly destroyRef = inject(DestroyRef);
+export class PickRecipeDialog implements OnInit, OnDestroy {
+  searchControl = new FormControl('', { nonNullable: true });
 
-  readonly searchControl = new FormControl('', { nonNullable: true });
-  readonly searchQuery = toSignal(this.searchControl.valueChanges, { initialValue: '' });
+  source: RecipeSource = 'saved';
+  allRecipes: Recipe[] = [];
+  savedIds: string[] = [];
+  isLoading = true;
+  isSaving = false;
+  errorMessage = '';
 
-  readonly source = signal<RecipeSource>('saved');
-  readonly allRecipes = signal<Recipe[]>([]);
-  readonly savedIds = signal<string[]>([]);
-  readonly isLoading = signal(true);
-  readonly isSaving = signal(false);
-  readonly errorMessage = signal('');
+  private recipesLoaded = false;
+  private savedIdsLoaded = false;
+  private subscriptions = new Subscription();
 
-  readonly savedRecipes = computed(() => {
-    const recipeById = new Map<string, Recipe>();
-    for (const recipe of this.allRecipes()) {
-      if (recipe.id) {
-        recipeById.set(recipe.id, recipe);
+  constructor(
+    public dialogRef: MatDialogRef<PickRecipeDialog, boolean>,
+    @Inject(MAT_DIALOG_DATA) public data: PickRecipeDialogData,
+    private recipeService: RecipeService,
+    private interactionService: InteractionService,
+    private mealPlanService: MealPlanService,
+    private cdr: ChangeDetectorRef
+  ) {}
+
+  get searchQuery(): string {
+    return this.searchControl.value;
+  }
+
+  get savedRecipes(): Recipe[] {
+    const matched: Recipe[] = [];
+    for (const id of this.savedIds) {
+      const recipe = this.allRecipes.find((item) => item.id === id);
+      if (recipe) {
+        matched.push(recipe);
       }
     }
-    return this.savedIds()
-      .map((id) => recipeById.get(id))
-      .filter((recipe): recipe is Recipe => recipe !== undefined);
-  });
+    return matched;
+  }
 
-  readonly filteredRecipes = computed(() => {
-    const list = this.source() === 'saved' ? this.savedRecipes() : this.allRecipes();
-    const query = this.searchQuery().trim().toLowerCase();
+  get filteredRecipes(): Recipe[] {
+    const list = this.source === 'saved' ? this.savedRecipes : this.allRecipes;
+    const query = this.searchQuery.trim().toLowerCase();
     if (!query) {
       return list;
     }
     return list.filter((recipe) => recipe.title.toLowerCase().includes(query));
-  });
+  }
 
   ngOnInit(): void {
-    combineLatest([
-      this.recipeService.getAll().pipe(take(1)),
-      this.interactionService.watchSavedIds(),
-    ])
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: ([recipes, ids]) => {
-          this.allRecipes.set(recipes);
-          this.savedIds.set(ids);
-          this.isLoading.set(false);
-          this.errorMessage.set('');
+    this.subscriptions.add(
+      this.recipeService
+        .getAll()
+        .pipe(take(1))
+        .subscribe({
+          next: (recipes) => {
+            this.allRecipes = recipes;
+            this.recipesLoaded = true;
+            this.finishLoadingIfReady();
+          },
+          error: () => {
+            this.isLoading = false;
+            this.errorMessage = 'Unable to load recipes right now.';
+            this.cdr.markForCheck();
+          },
+        })
+    );
+
+    this.subscriptions.add(
+      this.interactionService.watchSavedIds().subscribe({
+        next: (ids) => {
+          this.savedIds = ids;
+          this.savedIdsLoaded = true;
+          this.finishLoadingIfReady();
         },
         error: () => {
-          this.isLoading.set(false);
-          this.errorMessage.set('Unable to load recipes right now.');
+          this.isLoading = false;
+          this.errorMessage = 'Unable to load recipes right now.';
+          this.cdr.markForCheck();
         },
-      });
+      })
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
   }
 
   onSourceChange(event: MatChipListboxChange): void {
     const value = event.value as RecipeSource | undefined;
     if (value === 'saved' || value === 'feed') {
-      this.source.set(value);
+      this.source = value;
       return;
     }
-    event.source.writeValue(this.source());
+    event.source.writeValue(this.source);
   }
 
   selectRecipe(recipe: Recipe): void {
-    if (!recipe.id || this.isSaving()) {
+    if (!recipe.id || this.isSaving) {
       return;
     }
 
-    this.isSaving.set(true);
-    this.errorMessage.set('');
+    this.isSaving = true;
+    this.errorMessage = '';
 
-    this.mealPlanService
-      .setSlot(this.data.day, this.data.meal, recipe.id)
-      .pipe(
-        finalize(() => {
-          this.isSaving.set(false);
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe({
+    this.subscriptions.add(
+      this.mealPlanService.setSlot(this.data.day, this.data.meal, recipe.id).subscribe({
         next: () => {
+          this.isSaving = false;
           this.dialogRef.close(true);
         },
         error: () => {
-          this.errorMessage.set('Could not save this meal slot. Please try again.');
+          this.isSaving = false;
+          this.errorMessage = 'Could not save this meal slot. Please try again.';
+          this.cdr.markForCheck();
         },
-      });
+      })
+    );
+  }
+
+  private finishLoadingIfReady(): void {
+    if (this.recipesLoaded && this.savedIdsLoaded) {
+      this.isLoading = false;
+      this.errorMessage = '';
+    }
+    this.cdr.markForCheck();
   }
 }

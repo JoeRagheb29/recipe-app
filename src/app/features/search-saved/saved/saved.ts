@@ -1,6 +1,5 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { combineLatest, map } from 'rxjs';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { Recipe } from '../../../core/models/recipe';
 import { InteractionService } from '../../../core/services/interaction';
 import { RecipeService } from '../../../core/services/recipe';
@@ -11,45 +10,77 @@ import { RecipeService } from '../../../core/services/recipe';
   templateUrl: './saved.html',
   styleUrl: './saved.css',
 })
-export class Saved implements OnInit {
-  private readonly recipeService = inject(RecipeService);
-  private readonly interactionService = inject(InteractionService);
-  private readonly destroyRef = inject(DestroyRef);
+export class Saved implements OnInit, OnDestroy {
+  savedRecipes: Recipe[] = [];
+  savedIds: string[] = [];
+  isLoading = true;
+  loadError = '';
 
-  readonly savedRecipes = signal<Recipe[]>([]);
-  readonly savedIds = signal<string[]>([]);
-  readonly isLoading = signal(true);
-  readonly loadError = signal('');
+  private allRecipes: Recipe[] = [];
+  private recipesLoaded = false;
+  private savedIdsLoaded = false;
+  private subscriptions = new Subscription();
+
+  constructor(
+    private recipeService: RecipeService,
+    private interactionService: InteractionService,
+    private cdr: ChangeDetectorRef
+  ) {}
 
   ngOnInit(): void {
-    combineLatest([this.recipeService.getAll(), this.interactionService.watchSavedIds()])
-      .pipe(
-        map(([recipes, ids]) => {
-          const recipeById = new Map<string, Recipe>();
-          for (const recipe of recipes) {
-            if (recipe.id) {
-              recipeById.set(recipe.id, recipe);
-            }
-          }
-          const matched = ids
-            .map((id) => recipeById.get(id))
-            .filter((recipe): recipe is Recipe => recipe !== undefined);
-          return { ids, matched };
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe({
-        next: ({ ids, matched }) => {
-          this.savedIds.set(ids);
-          this.savedRecipes.set(matched);
-          this.isLoading.set(false);
-          this.loadError.set('');
+    this.subscriptions.add(
+      this.recipeService.getAll().subscribe({
+        next: (recipes) => {
+          this.allRecipes = recipes;
+          this.recipesLoaded = true;
+          this.updateSavedRecipes();
         },
-        error: (error: unknown) => {
+        error: (error) => {
           console.error('saved load failed', error);
-          this.isLoading.set(false);
-          this.loadError.set('Unable to load saved recipes right now. Please try again shortly.');
+          this.isLoading = false;
+          this.loadError = 'Unable to load saved recipes right now. Please try again shortly.';
+          this.cdr.markForCheck();
         },
-      });
+      })
+    );
+
+    this.subscriptions.add(
+      this.interactionService.watchSavedIds().subscribe({
+        next: (ids) => {
+          this.savedIds = ids;
+          this.savedIdsLoaded = true;
+          this.updateSavedRecipes();
+        },
+        error: (error) => {
+          console.error('saved load failed', error);
+          this.isLoading = false;
+          this.loadError = 'Unable to load saved recipes right now. Please try again shortly.';
+          this.cdr.markForCheck();
+        },
+      })
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
+  }
+
+  private updateSavedRecipes(): void {
+    if (!this.recipesLoaded || !this.savedIdsLoaded) {
+      return;
+    }
+
+    const matched: Recipe[] = [];
+    for (const id of this.savedIds) {
+      const recipe = this.allRecipes.find((item) => item.id === id);
+      if (recipe) {
+        matched.push(recipe);
+      }
+    }
+
+    this.savedRecipes = matched;
+    this.isLoading = false;
+    this.loadError = '';
+    this.cdr.markForCheck();
   }
 }

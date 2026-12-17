@@ -1,7 +1,14 @@
-import { Component, DestroyRef, inject, input, signal } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import {
+  ChangeDetectorRef,
+  Component,
+  Input,
+  OnChanges,
+  OnDestroy,
+  OnInit,
+  SimpleChanges,
+} from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, distinctUntilChanged, finalize, map, of, switchMap } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth';
 import { ProfileService } from '../../../core/services/profile';
 
@@ -11,74 +18,104 @@ import { ProfileService } from '../../../core/services/profile';
   styleUrl: './follow-button.css',
   templateUrl: './follow-button.html',
 })
-export class FollowButton {
-  private readonly authService = inject(AuthService);
-  private readonly profileService = inject(ProfileService);
-  private readonly router = inject(Router);
-  private readonly destroyRef = inject(DestroyRef);
+export class FollowButton implements OnInit, OnChanges, OnDestroy {
+  @Input() userId = '';
 
-  readonly userId = input.required<string>();
+  currentUid: string | null = null;
+  isFollowing = false;
+  isSaving = false;
+  errorMessage = '';
 
-  readonly currentUid = toSignal(
-    this.authService.firebaseUser$.pipe(map((fbUser) => fbUser?.uid ?? null)),
-    { initialValue: null }
-  );
-  readonly isFollowing = toSignal(
-    toObservable(this.userId).pipe(
-      distinctUntilChanged(),
-      switchMap((id) => this.profileService.isFollowing(id).pipe(catchError(() => of(false))))
-    ),
-    { initialValue: false }
-  );
-  readonly isSaving = signal(false);
-  readonly errorMessage = signal('');
+  private subscriptions = new Subscription();
+  private followSub?: Subscription;
+
+  constructor(
+    private authService: AuthService,
+    private profileService: ProfileService,
+    private router: Router,
+    private cdr: ChangeDetectorRef
+  ) {}
+
+  ngOnInit(): void {
+    this.subscriptions.add(
+      this.authService.firebaseUser$.subscribe((fbUser) => {
+        this.currentUid = fbUser?.uid ?? null;
+        this.cdr.markForCheck();
+      })
+    );
+
+    this.watchFollowState();
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['userId'] && !changes['userId'].firstChange) {
+      this.watchFollowState();
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.followSub?.unsubscribe();
+    this.subscriptions.unsubscribe();
+  }
 
   toggleFollow(): void {
-    const targetId = this.userId();
-    if (!targetId) {
+    if (!this.userId) {
       return;
     }
 
-    const myUid = this.currentUid();
-    if (!myUid) {
-      void this.router.navigate(['/auth/login'], {
+    if (!this.currentUid) {
+      this.router.navigate(['/auth/login'], {
         queryParams: { returnUrl: this.router.url },
       });
       return;
     }
 
-    if (this.isSaving() || myUid === targetId) {
+    if (this.isSaving || this.currentUid === this.userId) {
       return;
     }
 
-    this.isSaving.set(true);
-    this.errorMessage.set('');
-    this.profileService
-      .toggleFollow(targetId)
-      .pipe(
-        finalize(() => {
-          this.isSaving.set(false);
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe({
-        error: (error: unknown) => {
-          console.error('toggleFollow failed', error);
-          const code =
-            typeof error === 'object' &&
-            error !== null &&
-            'code' in error &&
-            typeof error.code === 'string'
-              ? error.code
-              : '';
-          if (code === 'permission-denied') {
-            this.errorMessage.set(
-              'Permission denied. Update Firestore rules to allow users/{userId}/followers.'
-            );
-          } else {
-            this.errorMessage.set('Unable to update follow status. Please try again.');
-          }
+    this.isSaving = true;
+    this.errorMessage = '';
+
+    this.subscriptions.add(
+      this.profileService.toggleFollow(this.userId).subscribe({
+        next: () => {
+          this.isSaving = false;
+          this.cdr.markForCheck();
         },
-      });
+        error: (error) => {
+          console.error('toggleFollow failed', error);
+          const code = (error as { code?: string })?.code ?? '';
+          if (code === 'permission-denied') {
+            this.errorMessage =
+              'Permission denied. Update Firestore rules to allow users/{userId}/followers.';
+          } else {
+            this.errorMessage = 'Unable to update follow status. Please try again.';
+          }
+          this.isSaving = false;
+          this.cdr.markForCheck();
+        },
+      })
+    );
+  }
+
+  private watchFollowState(): void {
+    this.followSub?.unsubscribe();
+    this.isFollowing = false;
+
+    if (!this.userId) {
+      return;
+    }
+
+    this.followSub = this.profileService.isFollowing(this.userId).subscribe({
+      next: (following) => {
+        this.isFollowing = following;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.isFollowing = false;
+        this.cdr.markForCheck();
+      },
+    });
   }
 }

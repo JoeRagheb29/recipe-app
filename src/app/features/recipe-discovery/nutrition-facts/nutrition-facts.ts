@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, Input } from '@angular/core';
 import { Nutrition } from '../../../core/models/recipe';
 
 interface NutritionTile {
@@ -14,10 +14,10 @@ interface NutritionTile {
   styleUrl: './nutrition-facts.css',
 })
 export class NutritionFacts {
-  readonly nutrition = input<Nutrition | null | undefined>(null);
+  @Input() nutrition: Nutrition | null | undefined = null;
 
-  readonly tiles = computed<NutritionTile[]>(() => {
-    const n = this.nutrition();
+  get tiles(): NutritionTile[] {
+    const n = this.nutrition;
     if (!n) {
       return [];
     }
@@ -36,5 +36,5 @@ export class NutritionFacts {
       items.push({ label: 'Fat', value: n.fat, unit: 'g' });
     }
     return items;
-  });
+  }
 }

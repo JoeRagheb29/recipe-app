@@ -61,47 +61,47 @@
       </a>
     </div>
 
-    @if (isLoading()) {
+    @if (isLoading) {
       <div class="flex flex-col items-center justify-center py-16 gap-3">
         <mat-spinner diameter="40" />
         <p class="m-0 text-sm text-simmer-body">Loading recipes...</p>
       </div>
-    } @else if (loadError()) {
+    } @else if (loadError) {
       <div
         role="alert"
         class="rounded-3xl bg-simmer-peach px-6 py-5 text-sm font-medium text-simmer-eyebrow border border-simmer-border"
       >
-        {{ loadError() }}
+        {{ loadError }}
       </div>
-    } @else if (recipes().length === 0) {
+    } @else if (recipes.length === 0) {
       <div class="bg-white rounded-3xl border border-simmer-border px-6 py-14 text-center">
         <h3 class="m-0 text-xl font-bold text-simmer-heading">No recipes yet</h3>
         <p class="mt-2 mb-6 text-sm text-simmer-body">
           Add a dish to start your community cookbook.
         </p>
-        @if (isLoggedIn()) {
+        @if (isLoggedIn) {
           <a mat-flat-button color="primary" routerLink="/recipes/manage/new">+ Add Recipe</a>
         }
       </div>
     } @else {
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        @for (recipe of pagedRecipes(); track recipe.id ?? recipe.title) {
+        @for (recipe of pagedRecipes; track recipe.id ?? recipe.title) {
           <app-recipe-card [recipe]="recipe" />
         }
       </div>
 
-      @if (totalPages() > 1) {
+      @if (totalPages > 1) {
         <nav
           aria-label="Recipe feed pagination"
           class="mt-8 flex flex-wrap items-center justify-center gap-2"
         >
-          @for (page of pageNumbers(); track page) {
+          @for (page of pageNumbers; track page) {
             <button
               type="button"
               (click)="goToPage(page)"
-              [attr.aria-current]="page === activePage() ? 'page' : null"
+              [attr.aria-current]="page === activePage ? 'page' : null"
               [class]="
-                page === activePage()
+                page === activePage
                   ? 'w-9 h-9 rounded-full text-sm font-semibold bg-simmer-peach text-simmer-eyebrow border border-simmer-primary/30 cursor-pointer'
                   : 'w-9 h-9 rounded-full text-sm font-medium bg-white text-simmer-body border border-simmer-border hover:bg-simmer-cream cursor-pointer'
               "
@@ -110,11 +110,11 @@
             </button>
           }
 
-          @if (activePage() < totalPages()) {
+          @if (activePage < totalPages) {
             <button
               mat-stroked-button
               type="button"
-              (click)="goToPage(activePage() + 1)"
+              (click)="goToPage(activePage + 1)"
               class="ml-1 !border-simmer-border !text-simmer-heading"
             >
               Next page →
@@ -123,7 +123,7 @@
             <button
               mat-stroked-button
               type="button"
-              (click)="goToPage(activePage() - 1)"
+              (click)="goToPage(activePage - 1)"
               class="ml-1 !border-simmer-border !text-simmer-heading"
             >
               ← Previous page

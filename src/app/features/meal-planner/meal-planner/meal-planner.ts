@@ -1,7 +1,6 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
-import { combineLatest, finalize, map, take } from 'rxjs';
+import { Subscription, take } from 'rxjs';
 import {
   MEAL_DAYS,
   MEAL_TYPES,
@@ -14,7 +13,10 @@ import {
 import { Recipe } from '../../../core/models/recipe';
 import { MealPlanService } from '../../../core/services/meal-plan';
 import { RecipeService } from '../../../core/services/recipe';
-import { PickRecipeDialog, PickRecipeDialogData } from '../pick-recipe-dialog/pick-recipe-dialog';
+import {
+  PickRecipeDialog,
+  PickRecipeDialogData,
+} from '../pick-recipe-dialog/pick-recipe-dialog';
 
 interface PlannedSlot {
   entry: MealPlanEntry;
@@ -27,61 +29,72 @@ interface PlannedSlot {
   templateUrl: './meal-planner.html',
   styleUrl: './meal-planner.css',
 })
-export class MealPlanner implements OnInit {
-  private readonly mealPlanService = inject(MealPlanService);
-  private readonly recipeService = inject(RecipeService);
-  private readonly dialog = inject(MatDialog);
-  private readonly destroyRef = inject(DestroyRef);
+export class MealPlanner implements OnInit, OnDestroy {
+  mealDays = MEAL_DAYS;
+  mealTypes = MEAL_TYPES;
+  weekRange: string;
 
-  readonly mealDays = MEAL_DAYS;
-  readonly mealTypes = MEAL_TYPES;
-  readonly weekRange = this.mealPlanService.getWeekRangeLabel();
+  slots: Record<string, PlannedSlot> = {};
+  isLoading = true;
+  loadError = '';
+  removingKey: string | null = null;
 
-  readonly slots = signal<Map<string, PlannedSlot>>(new Map());
-  readonly isLoading = signal(true);
-  readonly loadError = signal('');
-  readonly removingKey = signal<string | null>(null);
+  private allRecipes: Recipe[] = [];
+  private planEntries: MealPlanEntry[] = [];
+  private recipesLoaded = false;
+  private entriesLoaded = false;
+  private subscriptions = new Subscription();
+
+  constructor(
+    private mealPlanService: MealPlanService,
+    private recipeService: RecipeService,
+    private dialog: MatDialog,
+    private cdr: ChangeDetectorRef
+  ) {
+    this.weekRange = this.mealPlanService.getWeekRangeLabel();
+  }
 
   ngOnInit(): void {
-    combineLatest([
-      this.recipeService.getAll().pipe(take(1)),
-      this.mealPlanService.watchCurrentWeek(),
-    ])
-      .pipe(
-        map(([recipes, entries]) => {
-          const recipeById = new Map<string, Recipe>();
-          for (const recipe of recipes) {
-            if (recipe.id) {
-              recipeById.set(recipe.id, recipe);
-            }
-          }
+    this.subscriptions.add(
+      this.recipeService
+        .getAll()
+        .pipe(take(1))
+        .subscribe({
+          next: (recipes) => {
+            this.allRecipes = recipes;
+            this.recipesLoaded = true;
+            this.rebuildSlots();
+          },
+          error: () => {
+            this.isLoading = false;
+            this.loadError = 'Unable to load your meal planner right now. Please try again.';
+            this.cdr.markForCheck();
+          },
+        })
+    );
 
-          const resolved = new Map<string, PlannedSlot>();
-          for (const entry of entries) {
-            const recipe = recipeById.get(entry.recipeId);
-            if (recipe) {
-              resolved.set(`${entry.day}_${entry.meal}`, { entry, recipe });
-            }
-          }
-          return resolved;
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe({
-        next: (resolved) => {
-          this.slots.set(resolved);
-          this.isLoading.set(false);
-          this.loadError.set('');
+    this.subscriptions.add(
+      this.mealPlanService.watchCurrentWeek().subscribe({
+        next: (entries) => {
+          this.planEntries = entries;
+          this.entriesLoaded = true;
+          this.rebuildSlots();
         },
         error: () => {
-          this.isLoading.set(false);
-          this.loadError.set('Unable to load your meal planner right now. Please try again.');
+          this.isLoading = false;
+          this.loadError = 'Unable to load your meal planner right now. Please try again.';
+          this.cdr.markForCheck();
         },
-      });
+      })
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
   }
 
   getSlot(day: MealDay, meal: MealType): PlannedSlot | undefined {
-    return this.slots().get(`${day}_${meal}`);
+    return this.slots[`${day}_${meal}`];
   }
 
   openPickDialog(day: MealDayOption, meal: MealTypeOption): void {
@@ -102,25 +115,46 @@ export class MealPlanner implements OnInit {
 
   removeSlot(day: MealDay, meal: MealType): void {
     const key = `${day}_${meal}`;
-    if (this.removingKey() === key) {
+    if (this.removingKey === key) {
       return;
     }
 
-    this.removingKey.set(key);
-    this.mealPlanService
-      .removeSlot(day, meal)
-      .pipe(
-        finalize(() => {
-          if (this.removingKey() === key) {
-            this.removingKey.set(null);
+    this.removingKey = key;
+    this.subscriptions.add(
+      this.mealPlanService.removeSlot(day, meal).subscribe({
+        next: () => {
+          if (this.removingKey === key) {
+            this.removingKey = null;
           }
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe({
-        error: () => {
-          this.loadError.set('Could not remove that meal slot. Please try again.');
+          this.cdr.markForCheck();
         },
-      });
+        error: () => {
+          if (this.removingKey === key) {
+            this.removingKey = null;
+          }
+          this.loadError = 'Could not remove that meal slot. Please try again.';
+          this.cdr.markForCheck();
+        },
+      })
+    );
+  }
+
+  private rebuildSlots(): void {
+    if (!this.recipesLoaded || !this.entriesLoaded) {
+      return;
+    }
+
+    const resolved: Record<string, PlannedSlot> = {};
+    for (const entry of this.planEntries) {
+      const recipe = this.allRecipes.find((item) => item.id === entry.recipeId);
+      if (recipe) {
+        resolved[`${entry.day}_${entry.meal}`] = { entry, recipe };
+      }
+    }
+
+    this.slots = resolved;
+    this.isLoading = false;
+    this.loadError = '';
+    this.cdr.markForCheck();
   }
 }

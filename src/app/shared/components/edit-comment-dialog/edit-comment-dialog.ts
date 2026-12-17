@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, Inject } from '@angular/core';
 import { AbstractControl, FormControl, ValidationErrors, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
@@ -21,13 +21,17 @@ function requiredTrimmedValidator(control: AbstractControl): ValidationErrors | 
   styleUrl: './edit-comment-dialog.css',
 })
 export class EditCommentDialog {
-  readonly dialogRef = inject<MatDialogRef<EditCommentDialog, string | undefined>>(MatDialogRef);
-  readonly data = inject<EditCommentDialogData>(MAT_DIALOG_DATA);
+  textControl: FormControl<string>;
 
-  readonly textControl = new FormControl(this.data?.text ?? '', {
-    nonNullable: true,
-    validators: [requiredTrimmedValidator, Validators.maxLength(500)],
-  });
+  constructor(
+    public dialogRef: MatDialogRef<EditCommentDialog, string | undefined>,
+    @Inject(MAT_DIALOG_DATA) public data: EditCommentDialogData
+  ) {
+    this.textControl = new FormControl(this.data?.text ?? '', {
+      nonNullable: true,
+      validators: [requiredTrimmedValidator, Validators.maxLength(500)],
+    });
+  }
 
   onSave(): void {
     if (this.textControl.invalid) {

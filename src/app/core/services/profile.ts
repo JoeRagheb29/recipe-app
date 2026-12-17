@@ -1,4 +1,4 @@
-import { EnvironmentInjector, Service, inject, runInInjectionContext } from '@angular/core';
+import { EnvironmentInjector, Injectable, runInInjectionContext } from '@angular/core';
 import {
   Firestore,
   collection,
@@ -10,15 +10,17 @@ import {
   serverTimestamp,
   setDoc,
 } from '@angular/fire/firestore';
-import { Observable, catchError, from, map, of, switchMap, take, throwError } from 'rxjs';
+import { Observable, catchError, firstValueFrom, from, map, of, switchMap } from 'rxjs';
 import { User } from '../models/user';
 import { AuthService } from './auth';
 
-@Service()
+@Injectable({ providedIn: 'root' })
 export class ProfileService {
-  private readonly firestore = inject(Firestore);
-  private readonly authService = inject(AuthService);
-  private readonly injector = inject(EnvironmentInjector);
+  constructor(
+    private firestore: Firestore,
+    private authService: AuthService,
+    private injector: EnvironmentInjector
+  ) {}
 
   /** Streams a user's public profile document by uid. */
   watchUser(userId: string): Observable<User | undefined> {
@@ -26,7 +28,7 @@ export class ProfileService {
       return of(undefined);
     }
 
-    return runInInjectionContext(this.injector, () => {
+    return this.runInContext(() => {
       const userRef = doc(this.firestore, 'users', userId);
       return docData(userRef, { idField: 'uid' }) as Observable<User | undefined>;
     });
@@ -38,11 +40,11 @@ export class ProfileService {
       return of(0);
     }
 
-    return runInInjectionContext(this.injector, () => {
+    return this.runInContext(() => {
       const followersRef = collection(this.firestore, 'users', userId, 'followers');
       return collectionData(followersRef).pipe(
         map((followers) => followers.length),
-        catchError((error: unknown) => {
+        catchError((error) => {
           console.error('watchFollowerCount failed', error);
           return of(0);
         })
@@ -62,11 +64,11 @@ export class ProfileService {
           return of(false);
         }
 
-        return runInInjectionContext(this.injector, () => {
+        return this.runInContext(() => {
           const followerRef = doc(this.firestore, 'users', userId, 'followers', firebaseUser.uid);
           return docData(followerRef).pipe(
             map((data) => data !== undefined),
-            catchError((error: unknown) => {
+            catchError((error) => {
               console.error('isFollowing failed', error);
               return of(false);
             })
@@ -78,36 +80,38 @@ export class ProfileService {
 
   /** Toggles follow state for the signed-in user on the target user's followers subcollection. */
   toggleFollow(userId: string): Observable<void> {
+    return from(this.updateFollow(userId));
+  }
+
+  private async updateFollow(userId: string): Promise<void> {
     if (!userId) {
-      return throwError(() => new Error('Invalid user profile.'));
+      throw new Error('Invalid user profile.');
     }
 
-    return this.authService.firebaseUser$.pipe(
-      take(1),
-      switchMap((fbUser) => {
-        if (!fbUser) {
-          return throwError(() => new Error('You must be logged in to follow a cook.'));
-        }
-        if (fbUser.uid === userId) {
-          return throwError(() => new Error('You cannot follow your own profile.'));
-        }
+    const fbUser = await firstValueFrom(this.authService.firebaseUser$);
+    if (!fbUser) {
+      throw new Error('You must be logged in to follow a cook.');
+    }
+    if (fbUser.uid === userId) {
+      throw new Error('You cannot follow your own profile.');
+    }
 
-        return from(
-          runInInjectionContext(this.injector, async () => {
-            const followerRef = doc(this.firestore, 'users', userId, 'followers', fbUser.uid);
-            const followerSnapshot = await getDoc(followerRef);
+    await this.runInContext(async () => {
+      const followerRef = doc(this.firestore, 'users', userId, 'followers', fbUser.uid);
+      const followerSnapshot = await getDoc(followerRef);
 
-            if (followerSnapshot.exists()) {
-              await deleteDoc(followerRef);
-            } else {
-              await setDoc(followerRef, {
-                followerId: fbUser.uid,
-                followedAt: serverTimestamp(),
-              });
-            }
-          })
-        );
-      })
-    );
+      if (followerSnapshot.exists()) {
+        await deleteDoc(followerRef);
+      } else {
+        await setDoc(followerRef, {
+          followerId: fbUser.uid,
+          followedAt: serverTimestamp(),
+        });
+      }
+    });
+  }
+
+  private runInContext<T>(fn: () => T): T {
+    return runInInjectionContext(this.injector, fn);
   }
 }

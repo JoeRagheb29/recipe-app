@@ -14,7 +14,7 @@ export interface MealTypeOption {
   label: string;
 }
 
-export const MEAL_DAYS: readonly MealDayOption[] = [
+export const MEAL_DAYS: MealDayOption[] = [
   { value: 'mon', label: 'Monday', shortLabel: 'Mon' },
   { value: 'tue', label: 'Tuesday', shortLabel: 'Tue' },
   { value: 'wed', label: 'Wednesday', shortLabel: 'Wed' },
@@ -22,14 +22,14 @@ export const MEAL_DAYS: readonly MealDayOption[] = [
   { value: 'fri', label: 'Friday', shortLabel: 'Fri' },
   { value: 'sat', label: 'Saturday', shortLabel: 'Sat' },
   { value: 'sun', label: 'Sunday', shortLabel: 'Sun' },
-] as const;
+];
 
-export const MEAL_TYPES: readonly MealTypeOption[] = [
+export const MEAL_TYPES: MealTypeOption[] = [
   { value: 'breakfast', label: 'Breakfast' },
   { value: 'lunch', label: 'Lunch' },
   { value: 'dinner', label: 'Dinner' },
   { value: 'snacks', label: 'Snacks' },
-] as const;
+];
 
 export interface MealPlanEntry {
   id?: string;

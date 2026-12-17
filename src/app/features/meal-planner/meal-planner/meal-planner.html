@@ -14,18 +14,18 @@
     </a>
   </header>
 
-  @if (isLoading()) {
+  @if (isLoading) {
     <div class="flex flex-col items-center justify-center py-16 gap-3">
       <mat-spinner diameter="40" />
       <p class="m-0 text-sm text-simmer-body">Loading meal plan...</p>
     </div>
   } @else {
-    @if (loadError()) {
+    @if (loadError) {
       <div
         role="alert"
         class="rounded-3xl bg-simmer-peach px-6 py-5 text-sm font-medium text-simmer-eyebrow border border-simmer-border"
       >
-        {{ loadError() }}
+        {{ loadError }}
       </div>
     }
 
@@ -49,16 +49,13 @@
             </div>
 
             @for (day of mealDays; track day.value) {
-              @let slot = getSlot(day.value, meal.value);
-              @let slotKey = day.value + '_' + meal.value;
-
-              @if (slot) {
+              @if (getSlot(day.value, meal.value); as slot) {
                 <div
                   class="relative rounded-2xl border border-simmer-border bg-simmer-cream/60 overflow-hidden flex flex-col justify-between min-h-[126px]"
                 >
                   <button
                     type="button"
-                    [disabled]="removingKey() === slotKey"
+                    [disabled]="removingKey === day.value + '_' + meal.value"
                     (click)="removeSlot(day.value, meal.value)"
                     [attr.aria-label]="'Remove ' + slot.recipe.title + ' from ' + day.label + ' ' + meal.label"
                     class="absolute top-1.5 right-1.5 z-10 w-6 h-6 rounded-full bg-white/90 border border-simmer-border text-simmer-heading hover:bg-simmer-peach flex items-center justify-center cursor-pointer transition-colors"

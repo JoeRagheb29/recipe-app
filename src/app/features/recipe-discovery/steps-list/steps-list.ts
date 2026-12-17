@@ -1,4 +1,4 @@
-import { Component, input } from '@angular/core';
+import { Component, Input } from '@angular/core';
 
 @Component({
   selector: 'app-steps-list',
@@ -7,5 +7,5 @@ import { Component, input } from '@angular/core';
   styleUrl: './steps-list.css',
 })
 export class StepsList {
-  readonly steps = input<string[]>([]);
+  @Input() steps: string[] = [];
 }

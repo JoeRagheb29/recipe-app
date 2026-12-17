@@ -1,6 +1,6 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { combineLatest, map, take } from 'rxjs';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
+import { Subscription, take } from 'rxjs';
+import { MealPlanEntry } from '../../../core/models/meal-plan';
 import { CATEGORIES, Category, Recipe, Unit } from '../../../core/models/recipe';
 import { MealPlanService } from '../../../core/services/meal-plan';
 import { RecipeService } from '../../../core/services/recipe';
@@ -24,65 +24,94 @@ interface ShoppingGroup {
   templateUrl: './shopping-list.html',
   styleUrl: './shopping-list.css',
 })
-export class ShoppingList implements OnInit {
-  private readonly mealPlanService = inject(MealPlanService);
-  private readonly recipeService = inject(RecipeService);
-  private readonly destroyRef = inject(DestroyRef);
+export class ShoppingList implements OnInit, OnDestroy {
+  weekRange: string;
+  groups: ShoppingGroup[] = [];
+  checkedKeys: string[] = [];
+  isLoading = true;
+  loadError = '';
 
-  readonly weekRange = this.mealPlanService.getWeekRangeLabel();
-  readonly groups = signal<ShoppingGroup[]>([]);
-  readonly checkedKeys = signal<Set<string>>(new Set());
-  readonly isLoading = signal(true);
-  readonly loadError = signal('');
+  private allRecipes: Recipe[] = [];
+  private planEntries: MealPlanEntry[] = [];
+  private recipesLoaded = false;
+  private entriesLoaded = false;
+  private subscriptions = new Subscription();
+
+  constructor(
+    private mealPlanService: MealPlanService,
+    private recipeService: RecipeService,
+    private cdr: ChangeDetectorRef
+  ) {
+    this.weekRange = this.mealPlanService.getWeekRangeLabel();
+  }
 
   ngOnInit(): void {
-    combineLatest([
-      this.recipeService.getAll().pipe(take(1)),
-      this.mealPlanService.watchCurrentWeek(),
-    ])
-      .pipe(
-        map(([recipes, entries]) => this.buildGroups(recipes, entries)),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe({
-        next: (builtGroups) => {
-          this.groups.set(builtGroups);
-          this.isLoading.set(false);
-          this.loadError.set('');
+    this.subscriptions.add(
+      this.recipeService
+        .getAll()
+        .pipe(take(1))
+        .subscribe({
+          next: (recipes) => {
+            this.allRecipes = recipes;
+            this.recipesLoaded = true;
+            this.rebuildList();
+          },
+          error: () => {
+            this.isLoading = false;
+            this.loadError = 'Unable to load your shopping list right now. Please try again.';
+            this.cdr.markForCheck();
+          },
+        })
+    );
+
+    this.subscriptions.add(
+      this.mealPlanService.watchCurrentWeek().subscribe({
+        next: (entries) => {
+          this.planEntries = entries;
+          this.entriesLoaded = true;
+          this.rebuildList();
         },
         error: () => {
-          this.isLoading.set(false);
-          this.loadError.set('Unable to load your shopping list right now. Please try again.');
+          this.isLoading = false;
+          this.loadError = 'Unable to load your shopping list right now. Please try again.';
+          this.cdr.markForCheck();
         },
-      });
+      })
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.subscriptions.unsubscribe();
   }
 
   isChecked(key: string): boolean {
-    return this.checkedKeys().has(key);
+    return this.checkedKeys.includes(key);
   }
 
   toggleItem(key: string): void {
-    const next = new Set(this.checkedKeys());
-    if (next.has(key)) {
-      next.delete(key);
+    if (this.checkedKeys.includes(key)) {
+      this.checkedKeys = this.checkedKeys.filter((item) => item !== key);
     } else {
-      next.add(key);
+      this.checkedKeys = [...this.checkedKeys, key];
     }
-    this.checkedKeys.set(next);
+  }
+
+  private rebuildList(): void {
+    if (!this.recipesLoaded || !this.entriesLoaded) {
+      return;
+    }
+
+    this.groups = this.buildGroups(this.allRecipes, this.planEntries);
+    this.isLoading = false;
+    this.loadError = '';
+    this.cdr.markForCheck();
   }
 
   private buildGroups(recipes: Recipe[], entries: { recipeId: string }[]): ShoppingGroup[] {
-    const recipeById = new Map<string, Recipe>();
-    for (const recipe of recipes) {
-      if (recipe.id) {
-        recipeById.set(recipe.id, recipe);
-      }
-    }
-
-    const aggregated = new Map<string, ShoppingItem>();
+    const itemsByKey: Record<string, ShoppingItem> = {};
 
     for (const entry of entries) {
-      const recipe = recipeById.get(entry.recipeId);
+      const recipe = recipes.find((item) => item.id === entry.recipeId);
       if (!recipe) {
         continue;
       }
@@ -94,38 +123,36 @@ export class ShoppingList implements OnInit {
         }
 
         const key = `${trimmedName.toLowerCase()}__${ingredient.unit}`;
-        const existing = aggregated.get(key);
+        const existing = itemsByKey[key];
         const amount = Number(ingredient.amount) || 0;
 
         if (existing) {
           existing.amount = Math.round((existing.amount + amount) * 1000) / 1000;
         } else {
-          aggregated.set(key, {
+          itemsByKey[key] = {
             key,
             name: trimmedName,
             amount: Math.round(amount * 1000) / 1000,
             unit: ingredient.unit,
             category: ingredient.category ?? 'Pantry',
-          });
+          };
         }
       }
     }
 
-    const itemsByCategory = new Map<Category, ShoppingItem[]>();
-    for (const category of CATEGORIES) {
-      itemsByCategory.set(category, []);
-    }
+    const allItems = Object.values(itemsByKey);
+    const result: ShoppingGroup[] = [];
 
-    for (const item of aggregated.values()) {
-      const bucket = itemsByCategory.get(item.category);
-      if (bucket) {
-        bucket.push(item);
+    for (const category of CATEGORIES) {
+      const categoryItems = allItems
+        .filter((item) => item.category === category)
+        .sort((a, b) => a.name.localeCompare(b.name));
+
+      if (categoryItems.length > 0) {
+        result.push({ category, items: categoryItems });
       }
     }
 
-    return CATEGORIES.map((category) => ({
-      category,
-      items: (itemsByCategory.get(category) ?? []).sort((a, b) => a.name.localeCompare(b.name)),
-    })).filter((group) => group.items.length > 0);
+    return result;
   }
 }

@@ -1,7 +1,14 @@
-import { Component, DestroyRef, inject, input, signal } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import {
+  ChangeDetectorRef,
+  Component,
+  Input,
+  OnChanges,
+  OnDestroy,
+  OnInit,
+  SimpleChanges,
+} from '@angular/core';
 import { Router } from '@angular/router';
-import { EMPTY, catchError, finalize, switchMap } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth';
 import { InteractionService } from '../../../core/services/interaction';
 
@@ -11,46 +18,84 @@ import { InteractionService } from '../../../core/services/interaction';
   templateUrl: './save-button.html',
   styleUrl: './save-button.css',
 })
-export class SaveButton {
-  private readonly authService = inject(AuthService);
-  private readonly interactionService = inject(InteractionService);
-  private readonly router = inject(Router);
-  private readonly destroyRef = inject(DestroyRef);
+export class SaveButton implements OnInit, OnChanges, OnDestroy {
+  @Input() recipeId = '';
 
-  readonly recipeId = input.required<string>();
+  isLoggedIn = false;
+  isSaved = false;
+  isToggling = false;
 
-  readonly isLoggedIn = toSignal(this.authService.isLoggedIn$, { initialValue: false });
-  readonly isSaved = toSignal(
-    toObservable(this.recipeId).pipe(switchMap((id) => this.interactionService.isSaved(id))),
-    { initialValue: false }
-  );
-  readonly isToggling = signal(false);
+  private subscriptions = new Subscription();
+  private saveSub?: Subscription;
+
+  constructor(
+    private authService: AuthService,
+    private interactionService: InteractionService,
+    private router: Router,
+    private cdr: ChangeDetectorRef
+  ) {}
+
+  ngOnInit(): void {
+    this.subscriptions.add(
+      this.authService.isLoggedIn$.subscribe((loggedIn) => {
+        this.isLoggedIn = loggedIn;
+        this.cdr.markForCheck();
+      })
+    );
+
+    this.watchSavedState();
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['recipeId'] && !changes['recipeId'].firstChange) {
+      this.watchSavedState();
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.saveSub?.unsubscribe();
+    this.subscriptions.unsubscribe();
+  }
 
   onToggleSave(): void {
-    if (!this.isLoggedIn()) {
-      void this.router.navigate(['/auth/login'], {
+    if (!this.isLoggedIn) {
+      this.router.navigate(['/auth/login'], {
         queryParams: { returnUrl: this.router.url },
       });
       return;
     }
 
-    if (this.isToggling()) {
+    if (this.isToggling) {
       return;
     }
 
-    this.isToggling.set(true);
-    this.interactionService
-      .toggleSave(this.recipeId())
-      .pipe(
-        catchError((error: unknown) => {
+    this.isToggling = true;
+    this.subscriptions.add(
+      this.interactionService.toggleSave(this.recipeId).subscribe({
+        next: () => {
+          this.isToggling = false;
+          this.cdr.markForCheck();
+        },
+        error: (error) => {
           console.error('toggleSave failed', error);
-          return EMPTY;
-        }),
-        finalize(() => {
-          this.isToggling.set(false);
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe();
+          this.isToggling = false;
+          this.cdr.markForCheck();
+        },
+      })
+    );
+  }
+
+  private watchSavedState(): void {
+    this.saveSub?.unsubscribe();
+    this.isSaved = false;
+
+    if (!this.recipeId) {
+      return;
+    }
+
+    this.saveSub = this.interactionService.isSaved(this.recipeId).subscribe((saved) => {
+      this.isSaved = saved;
+      this.cdr.markForCheck();
+    });
   }
 }

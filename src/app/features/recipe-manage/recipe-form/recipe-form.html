@@ -1,6 +1,6 @@
 <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
   <a
-    [routerLink]="isEditMode && loadedRecipe() ? ['/profile', loadedRecipe()!.authorId] : '/recipes'"
+    [routerLink]="isEditMode && loadedRecipe ? ['/profile', loadedRecipe.authorId] : '/recipes'"
     class="inline-flex items-center gap-1.5 text-sm font-medium text-simmer-eyebrow hover:underline no-underline"
   >
     {{ isEditMode ? '← My profile' : '← Recipes' }}
@@ -18,18 +18,18 @@
     </p>
   </header>
 
-  @if (isLoading()) {
+  @if (isLoading) {
     <div class="flex flex-col items-center justify-center py-20 gap-3">
       <mat-spinner diameter="40" />
       <p class="m-0 text-sm text-simmer-body">Loading recipe...</p>
     </div>
   } @else {
-    @if (errorMessage()) {
+    @if (errorMessage) {
       <div
         role="alert"
         class="mb-6 rounded-2xl bg-simmer-peach px-4 py-3 text-sm font-medium text-simmer-eyebrow border border-simmer-border"
       >
-        {{ errorMessage() }}
+        {{ errorMessage }}
       </div>
     }
 
@@ -70,7 +70,7 @@
                     matInput
                     readonly
                     formControlName="cuisine"
-                    [value]="selectedCuisine()"
+                    [value]="selectedCuisine"
                     placeholder="Select a cuisine"
                     (click)="openCuisineDialog()"
                     class="cursor-pointer"
@@ -267,10 +267,10 @@
               (change)="onFileSelected($event)"
             />
 
-            @if (photoPreviewUrl()) {
+            @if (photoPreviewUrl) {
               <div class="flex flex-col gap-3">
                 <img
-                  [src]="photoPreviewUrl()"
+                  [src]="photoPreviewUrl"
                   alt="Recipe photo preview"
                   class="w-full h-56 object-cover rounded-2xl border border-simmer-border"
                 />
@@ -305,9 +305,9 @@
               </div>
             }
 
-            @if (photoError()) {
+            @if (photoError) {
               <p role="alert" class="mt-2 mb-0 text-xs font-medium text-red-600">
-                {{ photoError() }}
+                {{ photoError }}
               </p>
             }
           </section>
@@ -387,10 +387,10 @@
               mat-button
               type="button"
               (click)="onDelete()"
-              [disabled]="isSaving() || isDeleting()"
+              [disabled]="isSaving || isDeleting"
               class="!text-red-600"
             >
-              {{ isDeleting() ? 'Deleting...' : 'Delete recipe' }}
+              {{ isDeleting ? 'Deleting...' : 'Delete recipe' }}
             </button>
           }
         </div>
@@ -399,7 +399,7 @@
           <a
             mat-stroked-button
             [routerLink]="
-              isEditMode && loadedRecipe() ? ['/profile', loadedRecipe()!.authorId] : '/recipes'
+              isEditMode && loadedRecipe ? ['/profile', loadedRecipe.authorId] : '/recipes'
             "
             class="!border-simmer-border !text-simmer-heading"
           >
@@ -409,9 +409,9 @@
             mat-flat-button
             color="primary"
             type="submit"
-            [disabled]="isSaving() || isDeleting()"
+            [disabled]="isSaving || isDeleting"
           >
-            @if (isSaving()) {
+            @if (isSaving) {
               {{ isEditMode ? 'Saving changes...' : 'Saving recipe...' }}
             } @else {
               {{ isEditMode ? 'Save changes' : 'Save recipe' }}

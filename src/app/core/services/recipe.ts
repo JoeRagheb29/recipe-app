@@ -1,6 +1,5 @@
-import { EnvironmentInjector, Service, inject, runInInjectionContext } from '@angular/core';
+import { EnvironmentInjector, Injectable, runInInjectionContext } from '@angular/core';
 import {
-  FieldValue,
   Firestore,
   addDoc,
   collection,
@@ -14,19 +13,21 @@ import {
   updateDoc,
   where,
 } from '@angular/fire/firestore';
-import { Observable, from, map, of, switchMap, take, throwError } from 'rxjs';
+import { Observable, firstValueFrom, from, of } from 'rxjs';
 import { Recipe, RecipeInput } from '../models/recipe';
 import { AuthService } from './auth';
 
-@Service()
+@Injectable({ providedIn: 'root' })
 export class RecipeService {
-  private readonly firestore = inject(Firestore);
-  private readonly authService = inject(AuthService);
-  private readonly injector = inject(EnvironmentInjector);
+  constructor(
+    private firestore: Firestore,
+    private authService: AuthService,
+    private injector: EnvironmentInjector
+  ) {}
 
   /** Streams all recipes ordered from newest to oldest. */
   getAll(): Observable<Recipe[]> {
-    return runInInjectionContext(this.injector, () => {
+    return this.runInContext(() => {
       const recipesRef = collection(this.firestore, 'recipes');
       const recipesQuery = query(recipesRef, orderBy('createdAt', 'desc'));
       return collectionData(recipesQuery, { idField: 'id' }) as Observable<Recipe[]>;
@@ -39,7 +40,7 @@ export class RecipeService {
       return of([]);
     }
 
-    return runInInjectionContext(this.injector, () => {
+    return this.runInContext(() => {
       const recipesRef = collection(this.firestore, 'recipes');
       const authorQuery = query(recipesRef, where('authorId', '==', authorId));
       return collectionData(authorQuery, { idField: 'id' }) as Observable<Recipe[]>;
@@ -48,44 +49,20 @@ export class RecipeService {
 
   /** Streams a single recipe document by id (or undefined if missing). */
   getById(id: string): Observable<Recipe | undefined> {
-    return runInInjectionContext(this.injector, () => {
+    return this.runInContext(() => {
       const recipeRef = doc(this.firestore, 'recipes', id);
       return docData(recipeRef, { idField: 'id' }) as Observable<Recipe | undefined>;
     });
   }
 
-  /** Watches a single recipe document live by id (with its id) so counters update in real time. */
+  /** Watches a single recipe document live by id so counters update in real time. */
   watchById(id: string): Observable<Recipe | undefined> {
     return this.getById(id);
   }
 
   /** Creates a new recipe attributed to the currently signed-in user. */
   create(data: RecipeInput): Observable<string> {
-    return this.authService.currentUser$.pipe(
-      take(1),
-      switchMap((user) => {
-        if (!user) {
-          return throwError(() => new Error('You must be logged in to create a recipe.'));
-        }
-
-        const payload: Omit<Recipe, 'id' | 'createdAt'> & { createdAt: FieldValue } = {
-          ...data,
-          authorId: user.uid,
-          authorName: user.displayName || user.email,
-          authorPhotoURL: null,
-          likesCount: 0,
-          ratingAvg: 0,
-          ratingCount: 0,
-          createdAt: serverTimestamp(),
-        };
-
-        return from(
-          runInInjectionContext(this.injector, () =>
-            addDoc(collection(this.firestore, 'recipes'), payload)
-          )
-        ).pipe(map((ref) => ref.id));
-      })
-    );
+    return from(this.createRecipe(data));
   }
 
   /** Updates editable fields of an existing recipe document. */
@@ -102,7 +79,7 @@ export class RecipeService {
     };
 
     return from(
-      runInInjectionContext(this.injector, () => {
+      this.runInContext(() => {
         const recipeRef = doc(this.firestore, 'recipes', id);
         return updateDoc(recipeRef, { ...payload });
       })
@@ -112,10 +89,37 @@ export class RecipeService {
   /** Deletes a recipe document by id. */
   delete(id: string): Observable<void> {
     return from(
-      runInInjectionContext(this.injector, () => {
+      this.runInContext(() => {
         const recipeRef = doc(this.firestore, 'recipes', id);
         return deleteDoc(recipeRef);
       })
     );
+  }
+
+  private async createRecipe(data: RecipeInput): Promise<string> {
+    const user = await firstValueFrom(this.authService.currentUser$);
+    if (!user) {
+      throw new Error('You must be logged in to create a recipe.');
+    }
+
+    const payload = {
+      ...data,
+      authorId: user.uid,
+      authorName: user.displayName || user.email,
+      authorPhotoURL: null,
+      likesCount: 0,
+      ratingAvg: 0,
+      ratingCount: 0,
+      createdAt: serverTimestamp(),
+    };
+
+    const ref = await this.runInContext(() =>
+      addDoc(collection(this.firestore, 'recipes'), payload)
+    );
+    return ref.id;
+  }
+
+  private runInContext<T>(fn: () => T): T {
+    return runInInjectionContext(this.injector, fn);
   }
 }

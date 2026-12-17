@@ -1,10 +1,10 @@
-import { Service, inject } from '@angular/core';
+import { Injectable } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { SuccessSnackbar } from '../components/success-snackbar/success-snackbar';
 
-@Service()
+@Injectable({ providedIn: 'root' })
 export class NotificationService {
-  private readonly snackBar = inject(MatSnackBar);
+  constructor(private snackBar: MatSnackBar) {}
 
   /** Shows a green success snackbar with a check mark for 4 seconds. */
   success(message: string): void {

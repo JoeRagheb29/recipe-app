@@ -3,23 +3,21 @@
     class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4"
     aria-label="Main navigation"
   >
-    @let user = currentUser$ | async;
-
     <a
-      [routerLink]="user ? '/recipes' : '/auth/login'"
+      [routerLink]="(currentUser$ | async) ? '/recipes' : '/auth/login'"
       class="flex items-center gap-2 no-underline shrink-0"
     >
       <img src="/Brandmark.png" alt="" class="h-8 w-8" />
       <span class="text-xl font-bold tracking-tight text-simmer-heading">simmer.</span>
     </a>
 
-    @if (user) {
+    @if (currentUser$ | async; as user) {
       <div class="hidden md:flex items-center gap-1">
         <a
           mat-button
           routerLink="/recipes"
           class="nav-link"
-          [class.active-nav-pill]="isRecipesActive()"
+          [class.active-nav-pill]="isRecipesActive"
         >
           Recipes
         </a>
@@ -55,7 +53,7 @@
           mat-menu-item
           routerLink="/recipes"
           class="nav-link"
-          [class.active-nav-pill]="isRecipesActive()"
+          [class.active-nav-pill]="isRecipesActive"
         >
           Recipes
         </a>

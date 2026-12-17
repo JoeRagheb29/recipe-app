@@ -1,8 +1,15 @@
-import { Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import {
+  ChangeDetectorRef,
+  Component,
+  Input,
+  OnChanges,
+  OnDestroy,
+  OnInit,
+  SimpleChanges,
+} from '@angular/core';
 import { FormControl, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { finalize, switchMap } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { AuthService } from '../../../core/services/auth';
 import { InteractionService } from '../../../core/services/interaction';
 import { NotificationService } from '../../../core/services/notification';
@@ -13,26 +20,15 @@ import { NotificationService } from '../../../core/services/notification';
   templateUrl: './rating-form.html',
   styleUrl: './rating-form.css',
 })
-export class RatingForm {
-  private readonly authService = inject(AuthService);
-  private readonly interactionService = inject(InteractionService);
-  private readonly notificationService = inject(NotificationService);
-  private readonly router = inject(Router);
-  private readonly destroyRef = inject(DestroyRef);
+export class RatingForm implements OnInit, OnChanges, OnDestroy {
+  @Input() recipeId = '';
 
-  readonly recipeId = input.required<string>();
+  isLoggedIn = false;
+  selectedRating = 0;
+  isSubmitting = false;
+  errorMessage = '';
 
-  readonly isLoggedIn = toSignal(this.authService.isLoggedIn$, { initialValue: false });
-  readonly myReview = toSignal(
-    toObservable(this.recipeId).pipe(switchMap((id) => this.interactionService.getMyReview(id))),
-    { initialValue: undefined }
-  );
-
-  readonly selectedRating = signal(0);
-  readonly isSubmitting = signal(false);
-  readonly errorMessage = signal('');
-
-  readonly reviewForm = new FormGroup({
+  reviewForm = new FormGroup({
     rating: new FormControl(0, {
       nonNullable: true,
       validators: [Validators.min(1), Validators.max(5)],
@@ -43,20 +39,37 @@ export class RatingForm {
     }),
   });
 
-  constructor() {
-    effect(() => {
-      const existing = this.myReview();
-      if (existing) {
-        this.selectedRating.set(existing.rating);
-        this.reviewForm.reset({
-          rating: existing.rating,
-          text: existing.text ?? '',
-        });
-      } else {
-        this.selectedRating.set(0);
-        this.reviewForm.reset({ rating: 0, text: '' });
-      }
-    });
+  private subscriptions = new Subscription();
+  private reviewSub?: Subscription;
+
+  constructor(
+    private authService: AuthService,
+    private interactionService: InteractionService,
+    private notificationService: NotificationService,
+    private router: Router,
+    private cdr: ChangeDetectorRef
+  ) {}
+
+  ngOnInit(): void {
+    this.subscriptions.add(
+      this.authService.isLoggedIn$.subscribe((loggedIn) => {
+        this.isLoggedIn = loggedIn;
+        this.cdr.markForCheck();
+      })
+    );
+
+    this.watchMyReview();
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['recipeId'] && !changes['recipeId'].firstChange) {
+      this.watchMyReview();
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.reviewSub?.unsubscribe();
+    this.subscriptions.unsubscribe();
   }
 
   get currentUrl(): string {
@@ -64,35 +77,55 @@ export class RatingForm {
   }
 
   onRatingChange(rating: number): void {
-    this.selectedRating.set(rating);
+    this.selectedRating = rating;
     this.reviewForm.controls.rating.setValue(rating);
   }
 
   onSubmit(): void {
-    if (this.selectedRating() < 1 || this.reviewForm.invalid || this.isSubmitting()) {
+    if (this.selectedRating < 1 || this.reviewForm.invalid || this.isSubmitting) {
       return;
     }
 
-    this.isSubmitting.set(true);
-    this.errorMessage.set('');
+    this.isSubmitting = true;
+    this.errorMessage = '';
 
-    const text = this.reviewForm.controls.text.getRawValue();
+    const text = this.reviewForm.controls.text.value;
 
-    this.interactionService
-      .saveReview(this.recipeId(), this.selectedRating(), text)
-      .pipe(
-        finalize(() => {
-          this.isSubmitting.set(false);
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe({
+    this.subscriptions.add(
+      this.interactionService.saveReview(this.recipeId, this.selectedRating, text).subscribe({
         next: () => {
+          this.isSubmitting = false;
           this.notificationService.success('Review posted');
+          this.cdr.markForCheck();
         },
         error: () => {
-          this.errorMessage.set('Could not save your review. Please try again.');
+          this.isSubmitting = false;
+          this.errorMessage = 'Could not save your review. Please try again.';
+          this.cdr.markForCheck();
         },
-      });
+      })
+    );
+  }
+
+  private watchMyReview(): void {
+    this.reviewSub?.unsubscribe();
+
+    if (!this.recipeId) {
+      return;
+    }
+
+    this.reviewSub = this.interactionService.getMyReview(this.recipeId).subscribe((existing) => {
+      if (existing) {
+        this.selectedRating = existing.rating;
+        this.reviewForm.reset({
+          rating: existing.rating,
+          text: existing.text ?? '',
+        });
+      } else {
+        this.selectedRating = 0;
+        this.reviewForm.reset({ rating: 0, text: '' });
+      }
+      this.cdr.markForCheck();
+    });
   }
 }

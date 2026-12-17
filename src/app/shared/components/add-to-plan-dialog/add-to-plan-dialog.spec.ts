@@ -33,6 +33,6 @@ describe('AddToPlanDialog', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
-    expect(component.isLoading()).toBe(false);
+    expect(component.isLoading).toBe(false);
   });
 });

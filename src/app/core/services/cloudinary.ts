@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Service, inject } from '@angular/core';
+import { Injectable } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
@@ -7,9 +7,9 @@ interface CloudinaryUploadResponse {
   secure_url: string;
 }
 
-@Service()
+@Injectable({ providedIn: 'root' })
 export class CloudinaryService {
-  private readonly http = inject(HttpClient);
+  constructor(private http: HttpClient) {}
 
   /** Uploads an image file via unsigned Cloudinary preset and returns its secure URL. */
   upload(file: File): Observable<string> {
